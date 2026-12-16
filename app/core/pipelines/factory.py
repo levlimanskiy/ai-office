@@ -12,8 +12,13 @@ from app.core.pipelines.baseline import BaselinePipeline
 from app.core.pipelines.structured import StructuredPipeline
 
 
-def build_pipeline(cfg: dict, client: LLMClient):
-    """Return an IntakePipeline for the release config `cfg`."""
+def build_pipeline(cfg: dict, client: LLMClient, *, raise_on_llm_error: bool = False):
+    """Return an IntakePipeline for the release config `cfg`.
+
+    `raise_on_llm_error` (service mode, PLAN.md §13) lets transport failures
+    propagate to the caller (mapped to 5xx) instead of the needs_review
+    fallback the eval harness relies on.
+    """
     kind = cfg.get("pipeline", "baseline")
     prompt_dir = cfg.get("prompt", {}).get("dir", "prompts/v1")
     options = cfg.get("options", {})
@@ -26,7 +31,11 @@ def build_pipeline(cfg: dict, client: LLMClient):
             input_cfg=cfg.get("input", {}),
             repair_cfg=cfg.get("repair", {}),
             validation_cfg=cfg.get("validation", {}),
+            raise_on_llm_error=raise_on_llm_error,
         )
     if kind == "baseline":
-        return BaselinePipeline(client, prompt_dir=prompt_dir, options=options)
+        return BaselinePipeline(
+            client, prompt_dir=prompt_dir, options=options,
+            raise_on_llm_error=raise_on_llm_error,
+        )
     raise ValueError(f"unknown pipeline kind: {kind!r}")

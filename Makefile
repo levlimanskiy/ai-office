@@ -121,6 +121,18 @@ rollback: ## P7: roll back production to the previous release (CPU half; smoke i
 	$(PY) pipeline/rollback.py --reason "$(REASON)" --operator "$(OPERATOR)" \
 	  --mlflow-uri "$${MLFLOW_TRACKING_URI:-http://127.0.0.1:5000}"
 
+# P8: FastAPI service (PLAN.md §13). Serves the release from releases/current.json.
+# LLM_BACKEND=fake runs CPU-only (no Ollama); the live curl check (acceptance,
+# §16-P8) is a human handoff and needs ALLOW_LIVE_LLM=1 like the other live targets.
+.PHONY: serve
+serve: ## P8: run the FastAPI service (LIVE unless LLM_BACKEND=fake)
+	@if [ "$${LLM_BACKEND:-ollama}" != "fake" ] && [ "$(ALLOW_LIVE_LLM)" != "1" ]; then \
+	  echo "refusing: live serve needs ALLOW_LIVE_LLM=1 (PLAN.md §0.2 — human handoff)"; \
+	  exit 1; \
+	fi
+	ALLOW_LIVE_LLM=1 LLM_BACKEND=$${LLM_BACKEND:-ollama} \
+	.venv/bin/uvicorn app.service.main:app --host 127.0.0.1 --port 8000
+
 # H5: final comparison — baseline + V2 on eval_v1 (--repeat 2), then the gate.
 # V2 is expected to PASS the release gate; the baseline is expected to FAIL it.
 # The gate result is reported, not a make error (a failed baseline is the point).

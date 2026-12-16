@@ -53,9 +53,13 @@ class BaselinePipeline:
         client: LLMClient,
         prompt_dir: str | Path = "prompts/v1",
         options: dict | None = None,
+        raise_on_llm_error: bool = False,
     ) -> None:
         self._client = client
         self._options = options or {}
+        # Service mode (PLAN.md §13): transport failures surface as 5xx instead
+        # of a needs_review fallback. Eval mode (default) keeps the fallback.
+        self._raise_on_llm_error = raise_on_llm_error
         d = Path(prompt_dir)
         self._system = (d / "system.ru.txt").read_text(encoding="utf-8")
         self._user_tpl = (d / "user.ru.txt").read_text(encoding="utf-8")
@@ -70,6 +74,8 @@ class BaselinePipeline:
                 system=self._system, user=user, schema=self._schema, options=self._options
             )
         except LLMError:
+            if self._raise_on_llm_error:
+                raise
             res = self._fallback([ReviewReason.llm_error], usage)
         else:
             try:

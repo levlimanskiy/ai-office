@@ -92,9 +92,13 @@ class StructuredPipeline:
         input_cfg: dict | None = None,
         repair_cfg: dict | None = None,
         validation_cfg: dict | None = None,
+        raise_on_llm_error: bool = False,
     ) -> None:
         self._client = client
         self._options = options or {}
+        # Service mode (PLAN.md §13): transport failures surface as 5xx instead
+        # of a needs_review fallback. Eval mode (default) keeps the fallback.
+        self._raise_on_llm_error = raise_on_llm_error
         self._comp = {k: bool(v) for k, v in (components or {}).items()}
         inp = input_cfg or {}
         self._max_input_chars = int(inp.get("max_input_chars", 4500))
@@ -296,6 +300,8 @@ class StructuredPipeline:
         try:
             flat, usage, first_pass, repaired = self._call(system, user, trace)
         except LLMError:
+            if self._raise_on_llm_error:
+                raise
             reasons.append(ReviewReason.llm_error)
             trace.final_valid = False
             self.last_trace = trace
