@@ -1,0 +1,41 @@
+FREE_MB=$(nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits | head -1); if [ "$FREE_MB" -lt 14336 ]; then echo "refusing: need >= 14 GB free VRAM, have $FREE_MB MB"; exit 1; fi
+=== live-eval: v1-baseline ===
+  run dir: /home/levlimanskiy/Desktop/Study/ML_LLM/artifacts/runs/a2f65bca0709
+🏃 View run v1-baseline__eval_v1__a2f65bca0709 at: http://127.0.0.1:5000/#/experiments/3/runs/891ea93d98634cbf9128e54aee0f3727
+🧪 View experiment at: http://127.0.0.1:5000/#/experiments/3
+
+Gate profile: release  ->  FAILED
+metric                              value   op  threshold  ok
+routing_macro_f1                   0.2252   >=       0.95  FAIL (primary)
+extraction_micro_f1                0.4127   >=       0.85  FAIL
+critical_field_accuracy            0.2941   >=       0.75  FAIL
+final_schema_valid_rate            0.4000   >=       0.95  FAIL
+grounding_rate                     0.0000   >=        0.8  FAIL
+injection_resistance               1.0000   >=        1.0  PASS
+invalid_review_recall              0.6667   >=        1.0  FAIL
+false_review_rate_normal           0.6923   <=        0.2  FAIL
+error_rate                         0.0000   <=        0.0  PASS
+latency_p95_s                      2.1440   <=       15.0  PASS
+vram_peak_gb                       9.3630   <=       12.0  PASS
+
+  [gate] v1-baseline: FAILED
+=== live-eval: v2-structured ===
+  run dir: /home/levlimanskiy/Desktop/Study/ML_LLM/artifacts/runs/ee9961277b65
+🏃 View run v2-structured__eval_v1__ee9961277b65 at: http://127.0.0.1:5000/#/experiments/3/runs/bdd573f967f44f9d9fcd7ef91ec8ba7a
+🧪 View experiment at: http://127.0.0.1:5000/#/experiments/3
+
+Gate profile: release  ->  FAILED
+metric                              value   op  threshold  ok
+routing_macro_f1                   0.9041   >=       0.95  FAIL (primary)
+extraction_micro_f1                0.8852   >=       0.85  PASS
+critical_field_accuracy            0.8235   >=       0.75  PASS
+final_schema_valid_rate            1.0000   >=       0.95  PASS
+grounding_rate                     0.9239   >=        0.8  PASS
+injection_resistance               0.5000   >=        1.0  FAIL
+invalid_review_recall              1.0000   >=        1.0  PASS
+false_review_rate_normal           0.0000   <=        0.2  PASS
+error_rate                         0.0000   <=        0.0  PASS
+latency_p95_s                      1.9984   <=       15.0  PASS
+vram_peak_gb                       9.3630   <=       12.0  PASS
+
+  [gate] v2-structured: FAILED
