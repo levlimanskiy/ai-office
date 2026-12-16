@@ -1,0 +1,2 @@
+{"at": "2026-12-16T13:00:00+00:00", "eval_version": "eval_v1", "event": "bootstrap", "gate_status": "bootstrap", "model_version": "1", "previous_release_id": null, "release_id": "v1-baseline", "run_key": "59ee757cb7a2"}
+{"at": "2026-12-16T13:00:05+00:00", "eval_version": "eval_v1", "event": "publish", "gate_status": "passed", "model_version": "2", "previous_release_id": "v1-baseline", "release_id": "v2-structured", "run_key": "f26b0e908e0e"}

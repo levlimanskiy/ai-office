@@ -1,0 +1,26 @@
+{
+  "release_id": "v2-structured",
+  "registered_model": "intake-pipeline",
+  "model_version": "2",
+  "mlflow_run_id": "85e2877a423248ee85c45966ad256885",
+  "run_key": "f26b0e908e0e",
+  "eval_version": "eval_v1",
+  "gate_report_sha256": "c49d768473a26e9afa7536d280b4241906f17b14ac8527757faa6a35d03c961a",
+  "gate_status": "passed",
+  "bootstrap": false,
+  "model": {
+    "provider": "ollama",
+    "name": "qwen2.5:14b",
+    "digest": "7cdf5a0187d5c58cc5d369b255592f7841d1c4696d45a8c8a9489440385b22f6"
+  },
+  "prompt_version": "v2",
+  "schema_version": "v2",
+  "git_sha": null,
+  "code_sha256": "e638bc26d0349295eddb7b4bdefad0144ccf9a28552935ce4793a7b87922eb1b",
+  "published_at": "2026-12-16T13:00:05+00:00",
+  "previous": {
+    "release_id": "v1-baseline",
+    "model_version": "1",
+    "run_key": "59ee757cb7a2"
+  }
+}
