@@ -12,6 +12,12 @@ services:
     env_file:
       - path: .env
         required: false
+    # §0.2 safety switch: forwarded from the caller's shell, NOT hardcoded.
+    # The human exports ALLOW_LIVE_LLM=1 (see handoff/H7); the agent's shell
+    # does not, so the OllamaClient guard still blocks live inference for it.
+    # With LLM_BACKEND=fake this is irrelevant (FakeClient, no guard).
+    environment:
+      ALLOW_LIVE_LLM: "${ALLOW_LIVE_LLM:-0}"
     user: "${UID:-1000}:${GID:-1000}"
     ports:
       - "127.0.0.1:8000:8000"
