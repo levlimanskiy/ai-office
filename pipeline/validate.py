@@ -199,7 +199,9 @@ def print_table(report: GateReport) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Evaluate a run against the quality gate.")
-    ap.add_argument("--run-dir", required=True, help="artifacts/runs/<key>/ dir")
+    ap.add_argument("--run-dir", default=None, help="artifacts/runs/<key>/ dir")
+    ap.add_argument("--run-key", default=None,
+                    help="run key (resolved under artifacts/runs/); DAG mode")
     ap.add_argument("--profile", default="release",
                     help="gate profile (default: release)")
     ap.add_argument("--gate", default=str(DEFAULT_GATE), help="path to gate.yaml")
@@ -209,7 +211,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--no-mlflow", action="store_true")
     a = ap.parse_args(argv)
 
-    run_dir = Path(a.run_dir)
+    if bool(a.run_dir) == bool(a.run_key):
+        ap.error("provide exactly one of --run-dir or --run-key")
+    run_dir = Path(a.run_dir) if a.run_dir else (REPO / "artifacts" / "runs" / a.run_key)
     metrics = json.loads((run_dir / "metrics.json").read_text(encoding="utf-8"))
     gate_cfg = load_gate(Path(a.gate))
     production = None

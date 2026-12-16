@@ -191,21 +191,21 @@ def run_once(
     return results, predictions, {"vram_peak_gb": vram_peak_gb, "vram_samples_mb": vram_samples}
 
 
-def evaluate(
-    cfg: dict[str, Any],
-    model_name: str,
+def build_lineage_for(
+    release_id: str,
     eval_version: str,
-    repeat: int,
-    force: bool = False,
-    no_mlflow: bool = False,
-    mlflow_uri: str | None = None,
-    experiment: str = "intake-model-selection",
-) -> dict[str, Any]:
-    """Full evaluate flow. Returns the metrics dict (also written to disk)."""
-    from pipeline import mlflow_utils  # imported here so --no-mlflow needs no server
+    command: list[str] | None = None,
+    model_name: str | None = None,
+) -> tuple[dict[str, Any], str, dict[str, Any], str]:
+    """Build the lineage record + run key for (release_id, eval_version).
 
+    Shared by `prepare` and `evaluate` so they always agree on the key.
+    `model_name` overrides the release config model (tests / bake-off).
+    Returns (lineage, key, cfg, model_name).
+    """
+    cfg = load_release_config(REPO / "configs" / "releases" / f"{release_id}.yaml")
+    model_name = model_name or cfg["model"]["name"]
     eval_path = EVALS[eval_version]
-    records = load_dataset(eval_path)
     prompt_dir = REPO / cfg["prompt"]["dir"]
     schema = llm_json_schema(_decoder_schema_model(cfg))
 
@@ -214,8 +214,8 @@ def evaluate(
         ver, digest = live_metadata(model_name)
 
     lin = lineage.collect_lineage(
-        command=sys.argv,
-        release_config=REPO / "configs" / "releases" / f"{cfg['release_id']}.yaml",
+        command=command if command is not None else sys.argv,
+        release_config=REPO / "configs" / "releases" / f"{release_id}.yaml",
         prompt_dir=prompt_dir,
         schema=schema,
         eval_version=eval_version,
@@ -231,7 +231,33 @@ def evaluate(
         model_digest=digest,
         ollama_version=ver,
     )
-    key = lineage.key_for(lin)
+    return lin, lineage.key_for(lin), cfg, model_name
+
+
+def evaluate(
+    cfg: dict[str, Any],
+    model_name: str,
+    eval_version: str,
+    repeat: int,
+    force: bool = False,
+    no_mlflow: bool = False,
+    mlflow_uri: str | None = None,
+    experiment: str = "intake-model-selection",
+    lin: dict[str, Any] | None = None,
+    key: str | None = None,
+) -> dict[str, Any]:
+    """Full evaluate flow. Returns the metrics dict (also written to disk).
+
+    `lin`/`key` may be supplied (e.g. by `--run-key`) to operate on an exact run
+    dir without recomputing the key.
+    """
+    from pipeline import mlflow_utils  # imported here so --no-mlflow needs no server
+
+    if lin is None or key is None:
+        lin, key, cfg, model_name = build_lineage_for(
+            cfg["release_id"], eval_version, model_name=model_name
+        )
+    records = load_dataset(EVALS[eval_version])
     run_dir = RUNS / key
     first_run_id: str | None = None
 
@@ -345,12 +371,32 @@ def main() -> int:
     ap.add_argument("--mlflow-uri", default=None)
     ap.add_argument("--experiment", default="intake-model-selection",
                     help="MLflow experiment name")
+    ap.add_argument("--run-key", default=None,
+                    help="operate on an existing run dir (DAG mode); ignores --release/--eval")
     a = ap.parse_args()
+
+    if a.repeat < 1:
+        ap.error("--repeat must be >= 1")
+
+    if a.run_key:
+        # DAG mode: resolve the release from the run dir and operate on it directly.
+        from pipeline.releases import resolve_release
+        run_dir = RUNS / a.run_key
+        if not (run_dir / "lineage.json").is_file():
+            ap.error(f"run dir not found: {run_dir}")
+        lin = json.loads((run_dir / "lineage.json").read_text(encoding="utf-8"))
+        release_id, cfg = resolve_release(run_dir)
+        eval_version = lin["eval_version"]
+        model = cfg["model"]["name"]
+        evaluate(
+            cfg, model, eval_version, a.repeat,
+            force=a.force, no_mlflow=a.no_mlflow, mlflow_uri=a.mlflow_uri,
+            experiment=a.experiment, lin=lin, key=a.run_key,
+        )
+        return 0
 
     cfg = load_release_config(REPO / "configs" / "releases" / f"{a.release}.yaml")
     model = a.model or cfg["model"]["name"]
-    if a.repeat < 1:
-        ap.error("--repeat must be >= 1")
     evaluate(
         cfg, model, a.eval_version, a.repeat,
         force=a.force, no_mlflow=a.no_mlflow, mlflow_uri=a.mlflow_uri,

@@ -93,6 +93,34 @@ live-ablation: ## H4: run the 5-rung ablation ladder on dev_v1 (LIVE)
 	    --mlflow-uri "$${MLFLOW_TRACKING_URI:-http://127.0.0.1:5000}" || exit 1; \
 	done
 
+# P7: release DAG (prepare -> evaluate -> validate -> publish).
+# `evaluate` runs inference, so this is a LIVE target (human handoff H6).
+# If the run dir already exists, `evaluate` skips inference (idempotent), so the
+# tail (validate + publish) is CPU-only. Bootstrap seeds (v1) are published via
+# `pipeline/publish.py --bootstrap` directly (no gate), not through this target.
+RELEASE ?= v2-structured
+RELEASE_EVAL ?= eval_v1
+
+.PHONY: release
+release: ## P7: prepare -> evaluate -> validate -> publish (LIVE; evaluate runs inference)
+	$(LIVE_GUARD)
+	@KEY=$$($(PY) pipeline/prepare.py --release $(RELEASE) --eval $(RELEASE_EVAL) 2>/dev/null | tail -1); \
+	echo "  run_key: $$KEY"; \
+	$(PY) pipeline/evaluate.py --run-key "$$KEY" --repeat 2 \
+	  --experiment intake-release \
+	  --mlflow-uri "$${MLFLOW_TRACKING_URI:-http://127.0.0.1:5000}" || exit 1; \
+	$(PY) pipeline/validate.py --run-key "$$KEY" --profile release \
+	  --mlflow-uri "$${MLFLOW_TRACKING_URI:-http://127.0.0.1:5000}" || exit 1; \
+	$(PY) pipeline/publish.py --run-key "$$KEY" \
+	  --mlflow-uri "$${MLFLOW_TRACKING_URI:-http://127.0.0.1:5000}" || exit 1
+
+# P7: rollback (CPU half: MLflow alias flip + pointer rewrite + history event).
+# The Docker recreate + smoke test (runbook steps 4-6) is the H9 handoff.
+.PHONY: rollback
+rollback: ## P7: roll back production to the previous release (CPU half; smoke is H9)
+	$(PY) pipeline/rollback.py --reason "$(REASON)" --operator "$(OPERATOR)" \
+	  --mlflow-uri "$${MLFLOW_TRACKING_URI:-http://127.0.0.1:5000}"
+
 # H5: final comparison — baseline + V2 on eval_v1 (--repeat 2), then the gate.
 # V2 is expected to PASS the release gate; the baseline is expected to FAIL it.
 # The gate result is reported, not a make error (a failed baseline is the point).
