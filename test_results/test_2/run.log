@@ -1,0 +1,6 @@
+FREE_MB=$(nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits | head -1); if [ "$FREE_MB" -lt 14336 ]; then echo "refusing: need >= 14 GB free VRAM, have $FREE_MB MB"; exit 1; fi
+.venv/bin/python scripts/probe_ollama_schema.py
+{"model": "qwen2.5:14b", "pure_json": true, "prompt_eval_count": 134, "input_chars": 166, "chars_per_token": 1.239, "enum_enforced": true, "enum_value": "alpha", "pattern_enforced": true, "pattern_value": "1234", "elapsed_s": 5.1}
+{"model": "gemma4:12b", "pure_json": false, "content_head": "", "prompt_eval_count": 127, "input_chars": 166, "chars_per_token": 1.307, "enum_enforced": true, "enum_value": "alpha", "pattern_enforced": null, "pattern_error": "Expecting value: line 1 column 1 (char 0)", "elapsed_s": 8.9}
+{"model": "qwen2.5:7b", "pure_json": true, "prompt_eval_count": 134, "input_chars": 166, "chars_per_token": 1.239, "enum_enforced": true, "enum_value": "alpha", "pattern_enforced": true, "pattern_value": "1234", "elapsed_s": 3.3}
+wrote /home/levlimanskiy/Desktop/Study/ML_LLM/artifacts/reference/schema_probe.json

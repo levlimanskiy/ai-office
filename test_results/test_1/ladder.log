@@ -1,0 +1,13 @@
+== rung1 ==
+{"version":"0.40.19"}
+== rung2 ==
+LISTEN               0                    4096                                            *:11434                                          *:*                                                                        
+== rung3 ==
+Unable to find image 'curlimages/curl:latest' locally
+latest: Pulling from curlimages/curl
+0cd08d6b3c73: Pulling fs layer
+0cd08d6b3c73: Download complete
+0cd08d6b3c73: Pull complete
+Digest: sha256:7e4453d5b75226300a567e6b7b865d8c0da503d1550bbf5cd57849d69c8d9d4c
+Status: Downloaded newer image for curlimages/curl:latest
+

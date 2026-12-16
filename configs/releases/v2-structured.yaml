@@ -1,0 +1,44 @@
+release_id: v2-structured
+pipeline: structured
+# Same model and decoding options as the baseline (PLAN.md §8.2). The
+# improvement comes from the deterministic components a-i, all enabled here.
+model:
+  provider: ollama
+  name: qwen2.5:14b
+options:
+  temperature: 0
+  top_k: 1
+  top_p: 1.0
+  seed: 42
+  num_ctx: 4096
+  num_predict: 384
+think: false
+prompt:
+  version: v2
+  dir: prompts/v2
+schema_version: v2
+input:
+  max_input_chars: 4500
+  truncation: head_tail
+  head_ratio: 0.6
+  min_input_chars: 15
+repair:
+  max_retries: 1
+validation:
+  grounding: strict
+  inn_checksum: true
+  type_department: true
+timeouts:
+  connect_s: 3
+  request_s: 90
+# Ablation switches (PLAN.md §8.2 a-i, §10.1). All on for the full V2 release.
+components:
+  normalize: true          # a
+  precheck: true           # b
+  injection_scan: true     # c
+  budgeting: true          # d
+  rich_prompt: true        # e
+  schema_v2: true          # f
+  repair: true             # g
+  post_validation: true    # h
+  review_aggregation: true # i

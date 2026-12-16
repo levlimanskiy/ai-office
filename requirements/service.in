@@ -1,0 +1,7 @@
+# Service runtime only (PLAN.md §2): no MLflow, no heavy ML deps.
+fastapi
+uvicorn[standard]
+pydantic>=2.7
+pydantic-settings>=2.2
+httpx
+pyyaml

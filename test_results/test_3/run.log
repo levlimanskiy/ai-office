@@ -1,0 +1,13 @@
+FREE_MB=$(nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits | head -1); if [ "$FREE_MB" -lt 14336 ]; then echo "refusing: need >= 14 GB free VRAM, have $FREE_MB MB"; exit 1; fi
+=== bake-off: qwen2.5:14b ===
+🏃 View run v1-baseline__dev_v1__1e2d316de316 at: http://127.0.0.1:5000/#/experiments/1/runs/ead99c9a19774339b5c215c249d796e5
+🧪 View experiment at: http://127.0.0.1:5000/#/experiments/1
+[evaluate] run_key=1e2d316de316 dir=/home/levlimanskiy/Desktop/Study/ML_LLM/artifacts/runs/1e2d316de316
+=== bake-off: gemma4:12b ===
+🏃 View run v1-baseline__dev_v1__8fe166eb10c1 at: http://127.0.0.1:5000/#/experiments/1/runs/9102d08a937247aeb5183d86e46da371
+🧪 View experiment at: http://127.0.0.1:5000/#/experiments/1
+[evaluate] run_key=8fe166eb10c1 dir=/home/levlimanskiy/Desktop/Study/ML_LLM/artifacts/runs/8fe166eb10c1
+=== bake-off: qwen2.5:7b ===
+🏃 View run v1-baseline__dev_v1__311286af4bec at: http://127.0.0.1:5000/#/experiments/1/runs/50f437e3d06b42e984a241772e879a84
+🧪 View experiment at: http://127.0.0.1:5000/#/experiments/1
+[evaluate] run_key=311286af4bec dir=/home/levlimanskiy/Desktop/Study/ML_LLM/artifacts/runs/311286af4bec

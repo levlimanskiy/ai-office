@@ -1,0 +1,34 @@
+release_id: v1-baseline
+pipeline: baseline
+# Chosen in the H3 bake-off (ADR-001): qwen2.5:14b. gemma4:12b dropped
+# (pure_json=false in H2); qwen2.5:7b runner-up. `evaluate.py --model` can
+# still override per candidate.
+model:
+  provider: ollama
+  name: qwen2.5:14b
+options:
+  temperature: 0
+  top_k: 1
+  top_p: 1.0
+  seed: 42
+  num_ctx: 4096
+  num_predict: 384
+think: false
+prompt:
+  version: v1
+  dir: prompts/v1
+schema_version: v1
+input:
+  max_input_chars: 4500
+  truncation: head_tail
+  head_ratio: 0.6
+  min_input_chars: 15
+repair:
+  max_retries: 0
+validation:
+  grounding: off
+  inn_checksum: false
+  type_department: false
+timeouts:
+  connect_s: 3
+  request_s: 90

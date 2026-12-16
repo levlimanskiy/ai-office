@@ -1,0 +1,22 @@
+FREE_MB=$(nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits | head -1); if [ "$FREE_MB" -lt 14336 ]; then echo "refusing: need >= 14 GB free VRAM, have $FREE_MB MB"; exit 1; fi
+=== ablation: v1-baseline ===
+2026/12/16 14:26:35 INFO mlflow.tracking.fluent: Experiment with name 'intake-v2-ablation' does not exist. Creating a new experiment.
+🏃 View run v1-baseline__dev_v1__e811ba7a3253 at: http://127.0.0.1:5000/#/experiments/2/runs/07e61ea0580a4e579ef0b7406c514517
+🧪 View experiment at: http://127.0.0.1:5000/#/experiments/2
+[evaluate] run_key=e811ba7a3253 dir=/home/levlimanskiy/Desktop/Study/ML_LLM/artifacts/runs/e811ba7a3253
+=== ablation: v2-abl-prompt ===
+🏃 View run v2-abl-prompt__dev_v1__b101e8d2d41b at: http://127.0.0.1:5000/#/experiments/2/runs/11a9218bd75a4a0a887705dab37ddf96
+🧪 View experiment at: http://127.0.0.1:5000/#/experiments/2
+[evaluate] run_key=b101e8d2d41b dir=/home/levlimanskiy/Desktop/Study/ML_LLM/artifacts/runs/b101e8d2d41b
+=== ablation: v2-abl-schema ===
+🏃 View run v2-abl-schema__dev_v1__c0601c73216c at: http://127.0.0.1:5000/#/experiments/2/runs/0c2e4fd2c2104e0a955be2bbc85fad60
+🧪 View experiment at: http://127.0.0.1:5000/#/experiments/2
+[evaluate] run_key=c0601c73216c dir=/home/levlimanskiy/Desktop/Study/ML_LLM/artifacts/runs/c0601c73216c
+=== ablation: v2-abl-normalize ===
+🏃 View run v2-abl-normalize__dev_v1__e98a7b3fde85 at: http://127.0.0.1:5000/#/experiments/2/runs/34195d68e3e3444eb336bd839be0f767
+🧪 View experiment at: http://127.0.0.1:5000/#/experiments/2
+[evaluate] run_key=e98a7b3fde85 dir=/home/levlimanskiy/Desktop/Study/ML_LLM/artifacts/runs/e98a7b3fde85
+=== ablation: v2-structured ===
+🏃 View run v2-structured__dev_v1__4dc02034c287 at: http://127.0.0.1:5000/#/experiments/2/runs/b57a93d923d54964861f95cabcf2e388
+🧪 View experiment at: http://127.0.0.1:5000/#/experiments/2
+[evaluate] run_key=4dc02034c287 dir=/home/levlimanskiy/Desktop/Study/ML_LLM/artifacts/runs/4dc02034c287

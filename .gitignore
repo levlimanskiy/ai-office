@@ -1,0 +1,38 @@
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# --- Environment / secrets ---
+.env
+
+# --- Runtime / generated (NOT committed) ---
+logs/
+mlruns/
+mlflow.db
+airflow_home/
+*.db
+
+# --- Artifacts: keep reference/, ignore the generated ones ---
+artifacts/runs/
+artifacts/traces/
+artifacts/monitoring/
+artifacts/airflow/
+artifacts/mlflow/
+artifacts/screenshots/
+
+# --- OS / editor ---
+.DS_Store
+.idea/
+.vscode/
+.ipynb_checkpoints/
+
+# --- Explicitly COMMITTED (do NOT add to ignore) ---
+#   artifacts/reference/   small real results (gate reports, metrics, schema probe)
+#   releases/              current.json pointer + history.jsonl
+#   handoff/results/       human-run evidence (H1, H2, ...)
+#   eval/                  datasets + manifest + changelog

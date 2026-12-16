@@ -1,0 +1,3 @@
+-r service.in
+# Pipeline / eval extras (PLAN.md §11)
+mlflow>=3.0

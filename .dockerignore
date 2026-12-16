@@ -1,0 +1,20 @@
+# Keep the build context small (PLAN.md §9.3). The Dockerfile copies only
+# requirements.txt, app/, configs/, prompts/.
+.venv/
+.git/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.env
+logs/
+artifacts/
+mlruns/
+mlflow.db
+airflow_home/
+handoff/
+docs/
+tests/
+.ipynb_checkpoints/
+*.md
+!README.md

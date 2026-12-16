@@ -1,0 +1,54 @@
+# configs/taxonomy.yaml — single source of truth for the domain (PLAN.md §4).
+# Prompts and validators are derived from / checked against this file.
+# English enum values; Russian names/descriptions live here for the prompt only.
+
+version: 1
+
+departments:
+  accounting:     {ru: "Бухгалтерия"}
+  legal:          {ru: "Юридический отдел"}
+  hr:             {ru: "Отдел кадров"}
+  procurement:    {ru: "Отдел закупок"}
+  sales:          {ru: "Отдел продаж"}
+  it_support:     {ru: "IT-поддержка"}
+  general_office: {ru: "Общая канцелярия"}
+  unknown:        {ru: "Не определено"}
+
+doc_types:
+  invoice:          {ru: "Счёт на оплату"}
+  contract:         {ru: "Договор"}
+  completion_act:   {ru: "Акт выполненных работ / оказанных услуг"}
+  delivery_note:    {ru: "Товарная накладная / УПД"}
+  claim:            {ru: "Претензия"}
+  hr_document:      {ru: "Кадровый документ (отпуск, приёмы/увольнения, справки)"}
+  commercial_offer: {ru: "Коммерческое предложение / запрос котировки"}
+  official_notice:  {ru: "Официальное уведомление / требование"}
+  it_request:       {ru: "Обращение в IT-поддержку"}
+  general_letter:   {ru: "Общее письмо"}
+  other:            {ru: "Прочее / не деловой документ"}
+
+# Default routing: doc_type -> department. `boundary: true` means the department
+# depends on a case-specific rule (direction / issuer), not just the doc type.
+routing:
+  invoice:          {department: accounting,     rule: "Документ, запускающий оплату/учёт, — бухгалтерия, даже если упоминается договор."}
+  completion_act:   {department: accounting,     rule: "Акт выполненных работ — бухгалтерия."}
+  delivery_note:    {department: accounting,     rule: "Накладная / УПД — бухгалтерия."}
+  contract:         {department: legal,          rule: "Договор с графиком платежей всё равно юридический."}
+  claim:            {department: legal,          rule: "Претензия с требованием денег — юридический, не бухгалтерия."}
+  hr_document:      {department: hr,             rule: "Отпускные, приказы о приёме/увольнении, справки."}
+  commercial_offer: {department: procurement,    boundary: true, rule: "Направление решает: входящее КП от поставщика — закупки; запрос котировки от клиента — продажи."}
+  official_notice:  {department: legal,          boundary: true, rule: "Издатель решает: суд/регулятор — юридический; требование оплаты от налоговой — бухгалтерия."}
+  it_request:       {department: it_support,     rule: ""}
+  general_letter:   {department: general_office, rule: ""}
+  other:            {department: unknown,        rule: "Не деловой документ или отдел не определяется — unknown + needs_review."}
+
+# The 8 scored metadata fields (all nullable; null = not present in the text).
+scored_fields:
+  - document_number
+  - document_date
+  - deadline_date
+  - sender_name
+  - sender_inn
+  - recipient_name
+  - total_amount
+  - currency

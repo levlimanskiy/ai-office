@@ -1,0 +1,86 @@
+NAME                       ID              SIZE      MODIFIED           
+qwen2.5:7b                 845dbda0ea48    4.7 GB    19 seconds ago        
+gemma4:12b                 6114515d63c1    8.0 GB    About a minute ago    
+qwen2.5:14b                7cdf5a0187d5    9.0 GB    8 minutes ago         
+qwen3.8:27b                2a3f0ee0cd42    17 GB     12 days ago           
+qwen2.5-coder:1.5b-base    02e0f2817a89    986 MB    3 weeks ago           
+=== qwen2.5:14b ===
+  Model
+    architecture        qwen2          
+    parameters          14.8B          
+    context length      32768          
+    embedding length    5120           
+    quantization        Q4_K_M         
+    template source     go_template    
+
+  Capabilities
+    completion    
+    tools         
+
+  System
+    You are Qwen, created by Alibaba Cloud. You are a helpful assistant.    
+
+  License
+    Apache License               
+    Version 2.0, January 2004    
+    ...                          
+
+=== gemma4:12b ===
+  Model
+    architecture        gemma4             
+    parameters          11.9B              
+    context length      262144             
+    embedding length    3840               
+    quantization        Q4_K_M             
+    requires            0.30.9             
+    renderer            gemma4-large       
+    parser              gemma4             
+    template source     renderer_parser    
+
+  Capabilities
+    completion     
+    vision         
+    audio          
+    tools          
+    thinking       
+        levels     false, true    
+        default    true           
+
+  Projector
+    architecture        clip      
+    parameters          52.38M    
+    embedding length    3840      
+    dimensions          3840      
+
+  Parameters
+    draft_num_predict    3       
+    temperature          1       
+    top_k                64      
+    top_p                0.95    
+
+  License
+    Apache License               
+    Version 2.0, January 2004    
+    ...                          
+
+=== qwen2.5:7b ===
+  Model
+    architecture        qwen2          
+    parameters          7.6B           
+    context length      32768          
+    embedding length    3584           
+    quantization        Q4_K_M         
+    template source     go_template    
+
+  Capabilities
+    completion    
+    tools         
+
+  System
+    You are Qwen, created by Alibaba Cloud. You are a helpful assistant.    
+
+  License
+    Apache License               
+    Version 2.0, January 2004    
+    ...                          
+

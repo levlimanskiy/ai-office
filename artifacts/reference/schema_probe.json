@@ -1,0 +1,43 @@
+{
+  "ollama_version": "0.40.19",
+  "base_url": "http://localhost:11434",
+  "models": [
+    {
+      "model": "qwen2.5:14b",
+      "pure_json": true,
+      "prompt_eval_count": 134,
+      "input_chars": 166,
+      "chars_per_token": 1.239,
+      "enum_enforced": true,
+      "enum_value": "alpha",
+      "pattern_enforced": true,
+      "pattern_value": "1234",
+      "elapsed_s": 5.1
+    },
+    {
+      "model": "gemma4:12b",
+      "pure_json": false,
+      "content_head": "",
+      "prompt_eval_count": 127,
+      "input_chars": 166,
+      "chars_per_token": 1.307,
+      "enum_enforced": true,
+      "enum_value": "alpha",
+      "pattern_enforced": null,
+      "pattern_error": "Expecting value: line 1 column 1 (char 0)",
+      "elapsed_s": 8.9
+    },
+    {
+      "model": "qwen2.5:7b",
+      "pure_json": true,
+      "prompt_eval_count": 134,
+      "input_chars": 166,
+      "chars_per_token": 1.239,
+      "enum_enforced": true,
+      "enum_value": "alpha",
+      "pattern_enforced": true,
+      "pattern_value": "1234",
+      "elapsed_s": 3.3
+    }
+  ]
+}

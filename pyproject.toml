@@ -1,0 +1,35 @@
+[project]
+name = "llm-intake"
+version = "0.1.0"
+description = "LLM Document Intake Service — MLOps final project (Path A, local Ollama)"
+readme = "README.md"
+requires-python = ">=3.12"
+# Runtime dependencies are managed via requirements*.txt (pinned), not here, so the
+# service image and the pipeline share one pinned source of truth (PLAN.md §2).
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["app", "pipeline", "monitoring", "dags", "scripts", "tests"]
+extend-exclude = [".venv", "artifacts", "logs", "handoff/results", "mlruns"]
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # pyflakes
+    "I",   # isort
+    "UP",  # pyupgrade
+    "B",   # flake8-bugbear
+    "SIM", # flake8-simplify
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["app", "pipeline", "monitoring"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q --strict-markers"
+markers = [
+    "live: tests that require a live Ollama model (deselected by default)",
+]

@@ -1,0 +1,28 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# PLAN.md §15 — CI must run without GPU, model download, or API keys.
+# P1 skeleton: ruff + pytest (all LLM paths mocked).
+# P11 adds: check_no_secrets, `pipeline.dataset --verify`, the reference-gate
+# test, and the docker-smoke job (build + LLM_BACKEND=fake + smoke_test.sh).
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-file: requirements-dev.txt
+      - name: Install dev requirements
+        run: python -m pip install -r requirements-dev.txt
+      - name: Ruff
+        run: ruff check .
+      - name: Tests (all LLM paths mocked)
+        run: python -m pytest

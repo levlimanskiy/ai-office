@@ -1,0 +1,43 @@
+# Ablation rung L1: baseline + rich prompt / few-shot (component e only).
+# V1 schema (no rationale), no normalization/budgeting/repair/post-validation.
+release_id: v2-abl-prompt
+pipeline: structured
+model:
+  provider: ollama
+  name: qwen2.5:14b
+options:
+  temperature: 0
+  top_k: 1
+  top_p: 1.0
+  seed: 42
+  num_ctx: 4096
+  num_predict: 384
+think: false
+prompt:
+  version: v2
+  dir: prompts/v2
+schema_version: v1
+input:
+  max_input_chars: 4500
+  truncation: head_tail
+  head_ratio: 0.6
+  min_input_chars: 15
+repair:
+  max_retries: 0
+validation:
+  grounding: off
+  inn_checksum: false
+  type_department: false
+timeouts:
+  connect_s: 3
+  request_s: 90
+components:
+  normalize: false
+  precheck: false
+  injection_scan: false
+  budgeting: false
+  rich_prompt: true
+  schema_v2: false
+  repair: false
+  post_validation: false
+  review_aggregation: true   # (i) safety net: always on

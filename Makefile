@@ -1,0 +1,94 @@
+# Makefile — single entry point for all commands (PLAN.md §16)
+# P1 provides: setup, preflight, test, lint.
+# P2 adds: gen-data, verify-data.
+# The remaining targets (eval, release, rollback, mlflow-up,
+# api-up, airflow-up, smoke, replay, monitor, ci-local, facts) are added as their
+# phases land (P3–P13).
+
+SHELL := /usr/bin/env bash
+UV ?= $(shell command -v uv 2>/dev/null || echo "$(HOME)/.local/bin/uv")
+PY := .venv/bin/python
+RUFF := .venv/bin/ruff
+
+.DEFAULT_GOAL := help
+
+.PHONY: help
+help:
+	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
+
+.PHONY: setup
+setup: ## Create the Python 3.12 venv and install dev requirements
+	$(UV) venv --python 3.12 .venv
+	VIRTUAL_ENV=$$PWD/.venv $(UV) pip install -r requirements-dev.txt
+
+.PHONY: preflight
+preflight: ## Host preflight checks (PLAN.md P0)
+	bash scripts/preflight.sh
+
+.PHONY: test
+test: ## Run the test suite (all LLM paths mocked)
+	$(PY) -m pytest
+
+.PHONY: lint
+lint: ## Run ruff
+	$(RUFF) check .
+
+.PHONY: gen-data
+gen-data: ## Regenerate synthetic eval/dev datasets + manifest (deterministic, seed 42)
+	$(PY) scripts/gen_synthetic_docs.py
+
+.PHONY: verify-data
+verify-data: ## Dataset integrity checks (ids, enums, INNs, grounding, hashes)
+	$(PY) pipeline/dataset.py --verify
+
+# --- live targets (PLAN.md §0.2: refuse unless ALLOW_LIVE_LLM=1 + >=14 GB VRAM free) ---
+define LIVE_GUARD
+@if [ "$(ALLOW_LIVE_LLM)" != "1" ]; then \
+  echo "refusing: live target needs ALLOW_LIVE_LLM=1 (PLAN.md §0.2 — human handoff)"; \
+  exit 1; \
+fi
+FREE_MB=$$(nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits | head -1); \
+if [ "$$FREE_MB" -lt 14336 ]; then \
+  echo "refusing: need >= 14 GB free VRAM, have $$FREE_MB MB"; \
+  exit 1; \
+fi
+endef
+
+.PHONY: live-probe
+live-probe: ## H2: schema-keyword probe + pure-JSON + chars/token per candidate (LIVE)
+	$(LIVE_GUARD)
+	$(PY) scripts/probe_ollama_schema.py
+
+.PHONY: mlflow-up
+mlflow-up: ## Start the MLflow tracking server (compose, 127.0.0.1:5000)
+	docker compose up -d mlflow
+
+.PHONY: mlflow-down
+mlflow-down: ## Stop the MLflow tracking server
+	docker compose down mlflow
+
+# H3: bake-off — baseline pipeline on dev_v1, one candidate at a time (VRAM exclusivity)
+BAKEOFF_MODELS ?= qwen2.5:14b gemma4:12b qwen2.5:7b
+
+.PHONY: live-bakeoff
+live-bakeoff: ## H3: run all candidates on dev_v1 into intake-model-selection (LIVE)
+	$(LIVE_GUARD)
+	@for m in $(BAKEOFF_MODELS); do \
+	  echo "=== bake-off: $$m ==="; \
+	  $(PY) pipeline/evaluate.py --release v1-baseline --eval dev_v1 --model "$$m" \
+	    --mlflow-uri "$${MLFLOW_TRACKING_URI:-http://127.0.0.1:5000}" || exit 1; \
+	done
+
+# H4: ablation ladder — 5 rungs, same model (qwen2.5:14b), dev_v1,
+# experiment intake-v2-ablation. Order matters: L0 -> L4.
+ABLATION_RUNGS ?= v1-baseline v2-abl-prompt v2-abl-schema v2-abl-normalize v2-structured
+
+.PHONY: live-ablation
+live-ablation: ## H4: run the 5-rung ablation ladder on dev_v1 (LIVE)
+	$(LIVE_GUARD)
+	@for r in $(ABLATION_RUNGS); do \
+	  echo "=== ablation: $$r ==="; \
+	  $(PY) pipeline/evaluate.py --release "$$r" --eval dev_v1 \
+	    --experiment intake-v2-ablation \
+	    --mlflow-uri "$${MLFLOW_TRACKING_URI:-http://127.0.0.1:5000}" || exit 1; \
+	done

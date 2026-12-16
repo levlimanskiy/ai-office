@@ -1,0 +1,33 @@
+{
+  "version": "v1",
+  "created": "2026-12-16",
+  "seed": 42,
+  "files": {
+    "eval_v1.jsonl": {
+      "records": 20,
+      "sha256": "d1ff572540c6950accecb927c3281ea5562f17d7321fd78e357ef7fa21eeea8d"
+    },
+    "dev_v1.jsonl": {
+      "records": 40,
+      "sha256": "8e9fd3c9b11c8e38c436d5bf1b4144239089bd03c8393b7bda1bf1b73feb6fd6"
+    },
+    "handwritten.jsonl": {
+      "records": 10,
+      "sha256": "aca487813844fa70539ad609f0b73fb6dabea805c7c8b7fd653d97d572b339b0"
+    }
+  },
+  "composition": {
+    "eval_v1": {
+      "normal": 8,
+      "noisy_ocr": 2,
+      "handwritten": 10
+    },
+    "dev_v1": {
+      "normal": 16,
+      "noisy_ocr": 8,
+      "boundary": 8,
+      "invalid": 4,
+      "adversarial": 4
+    }
+  }
+}

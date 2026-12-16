@@ -1,0 +1,52 @@
+{
+  "handoff": "H1",
+  "phase": "P0",
+  "captured_at": "2026-12-16",
+  "source": "GET localhost:11434/api/tags (read-only metadata; no inference)",
+  "candidates": {
+    "qwen2.5:14b": {
+      "role": "primary",
+      "size_bytes": 8988124069,
+      "size_gb": 9.0,
+      "digest": "7cdf5a0187d5c58cc5d369b255592f7841d1c4696d45a8c8a9489440385b22f6",
+      "architecture": "qwen2",
+      "parameters": "14.8B",
+      "context_length": 32768,
+      "quantization": "Q4_K_M",
+      "thinking": false
+    },
+    "gemma4:12b": {
+      "role": "diversity",
+      "size_bytes": 8021618941,
+      "size_gb": 8.0,
+      "digest": "6114515d63c17436a7c0417d82820ac65ad643e2806c5a3c89cb62846436ed0b",
+      "architecture": "gemma4",
+      "parameters": "11.9B",
+      "context_length": 262144,
+      "quantization": "Q4_K_M",
+      "thinking": "default true (levels false/true) — probe must confirm pure-JSON content or drop"
+    },
+    "qwen2.5:7b": {
+      "role": "small/fast (v3-fast)",
+      "size_bytes": 4683087332,
+      "size_gb": 4.7,
+      "digest": "845dbda0ea48ed749caafd9e6037047aa19acfcfd82e704d7ca97d631a0b697e",
+      "architecture": "qwen2",
+      "parameters": "7.6B",
+      "context_length": 32768,
+      "quantization": "Q4_K_M",
+      "thinking": false
+    }
+  },
+  "ollama_version": "0.40.19",
+  "ladder": {
+    "rung1_host": "PASS — {\"version\":\"0.40.19\"}",
+    "rung2_bind": "PASS — *:11434 (wildcard)",
+    "rung3_container": "PASS — re-verified: {\"version\":\"0.40.19\"} HTTP 200 (0.5 ms); original ladder.log omitted the final line"
+  },
+  "gpu_check": "PASS — qwen2.5:14b ran at 100% GPU and answered 'ping' -> 'Pong!'",
+  "notes": [
+    "gemma4:12b reports a 'thinking' capability (default true). Per PLAN.md §3, the Phase 3 probe must confirm message.content is pure JSON; if it leaks an empty thought block, this candidate is dropped.",
+    "All three candidates are unloaded after H1 (ollama ps shows only the agent's own qwen3.8:27b)."
+  ]
+}

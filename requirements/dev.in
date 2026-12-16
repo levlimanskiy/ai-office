@@ -1,0 +1,5 @@
+-r pipeline.in
+# Dev / test tooling (PLAN.md §15)
+pytest
+ruff
+pip-tools
