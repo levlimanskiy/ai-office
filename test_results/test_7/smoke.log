@@ -1,0 +1,5 @@
+PASS: /health -> 200
+PASS: /version -> 200 (release_id=v2-structured, llm_backend=ollama)
+  /predict -> department=accounting
+PASS: /predict -> department=accounting (golden, real backend)
+SMOKE OK
