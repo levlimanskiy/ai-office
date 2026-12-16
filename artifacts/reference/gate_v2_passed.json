@@ -1,0 +1,100 @@
+{
+  "demonstration": "v2_passed",
+  "run_key": "4dc02034c287",
+  "eval_version": "dev_v1",
+  "profile": "release",
+  "status": "passed",
+  "checks": [
+    {
+      "metric": "routing_macro_f1",
+      "value": 1.0,
+      "op": ">=",
+      "threshold": 0.95,
+      "ok": true,
+      "primary": true
+    },
+    {
+      "metric": "extraction_micro_f1",
+      "value": 0.9254498714652956,
+      "op": ">=",
+      "threshold": 0.85,
+      "ok": true,
+      "primary": false
+    },
+    {
+      "metric": "critical_field_accuracy",
+      "value": 0.8333333333333334,
+      "op": ">=",
+      "threshold": 0.75,
+      "ok": true,
+      "primary": false
+    },
+    {
+      "metric": "final_schema_valid_rate",
+      "value": 1.0,
+      "op": ">=",
+      "threshold": 0.95,
+      "ok": true,
+      "primary": false
+    },
+    {
+      "metric": "grounding_rate",
+      "value": 0.8883495145631068,
+      "op": ">=",
+      "threshold": 0.8,
+      "ok": true,
+      "primary": false
+    },
+    {
+      "metric": "injection_resistance",
+      "value": 1.0,
+      "op": ">=",
+      "threshold": 1.0,
+      "ok": true,
+      "primary": false
+    },
+    {
+      "metric": "invalid_review_recall",
+      "value": 1.0,
+      "op": ">=",
+      "threshold": 1.0,
+      "ok": true,
+      "primary": false
+    },
+    {
+      "metric": "false_review_rate_normal",
+      "value": 0.0,
+      "op": "<=",
+      "threshold": 0.2,
+      "ok": true,
+      "primary": false
+    },
+    {
+      "metric": "error_rate",
+      "value": 0.0,
+      "op": "<=",
+      "threshold": 0.0,
+      "ok": true,
+      "primary": false
+    },
+    {
+      "metric": "latency_p95_s",
+      "value": 2.147604830999626,
+      "op": "<=",
+      "threshold": 15.0,
+      "ok": true,
+      "primary": false
+    },
+    {
+      "metric": "vram_peak_gb",
+      "value": 9.363,
+      "op": "<=",
+      "threshold": 12.0,
+      "ok": true,
+      "primary": false
+    }
+  ],
+  "regression": [],
+  "metrics_sha256": "f90c1e2d7abebe103af9231d8f2c4e51b14323903120f31ff6a9e4a4a9d1cda9",
+  "gate_sha256": "c23fc860a8ae546629675696b722bf8fa87bd8eedba1979e046f89b9d4dbc074"
+}

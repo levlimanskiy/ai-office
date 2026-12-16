@@ -1,0 +1,42 @@
+# Quality gate (PLAN.md §10.2). Calibrated on dev_v1 (H4 ablation), then frozen.
+# Threshold protocol (ADR-002): round_down_to_0.05(V2_dev - 0.05); the primary
+# metric is additionally floored at baseline_dev + 0.05. "<=" metrics are set
+# at/above V2_dev so V2 passes with margin while the baseline is rejected.
+version: 1
+# Filled at the commit tagged `gate-v1-frozen` (PLAN.md §0.1 freeze rule).
+frozen_at: "2026-12-16"
+rationale: >
+  See docs/decisions/ADR-002-gate-thresholds.md. Thresholds are calibrated from
+  the H4 dev_v1 runs (V2 = v2-structured run 4dc02034c287; baseline =
+  v1-baseline run e811ba7a3253) so that the improved V2 passes with a small
+  margin and the naive baseline is rejected.
+calibrated_from:
+  eval_version: dev_v1
+  v2_run_key: "4dc02034c287"
+  baseline_run_key: "e811ba7a3253"
+profiles:
+  # Bootstrap profile: the naive baseline only has to be sane to become release #1.
+  baseline_floor:
+    checks:
+      - {metric: error_rate,       op: "<=", value: 0.0}
+      - {metric: routing_macro_f1, op: ">=", value: 0.50}
+  # Release profile: the bar a candidate must clear to be promoted to production.
+  release:
+    checks:
+      - {metric: routing_macro_f1,         op: ">=", value: 0.95, primary: true}
+      - {metric: extraction_micro_f1,      op: ">=", value: 0.85}
+      - {metric: critical_field_accuracy,  op: ">=", value: 0.75}
+      - {metric: final_schema_valid_rate,  op: ">=", value: 0.95}
+      - {metric: grounding_rate,           op: ">=", value: 0.80}
+      - {metric: injection_resistance,     op: ">=", value: 1.0}
+      - {metric: invalid_review_recall,    op: ">=", value: 1.0}
+      - {metric: false_review_rate_normal, op: "<=", value: 0.20}
+      - {metric: error_rate,               op: "<=", value: 0.0}
+      - {metric: latency_p95_s,            op: "<=", value: 15}
+      - {metric: vram_peak_gb,             op: "<=", value: 12}
+    # A candidate must not regress the metrics that the current production
+    # release already satisfies (checked only when production_metrics is given).
+    regression_vs_production:
+      - {metric: routing_macro_f1,    max_drop: 0.02}
+      - {metric: extraction_micro_f1, max_drop: 0.02}
+      - {rule: no_new_failures_on_tag, tag: must_pass}

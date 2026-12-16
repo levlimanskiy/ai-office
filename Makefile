@@ -92,3 +92,23 @@ live-ablation: ## H4: run the 5-rung ablation ladder on dev_v1 (LIVE)
 	    --experiment intake-v2-ablation \
 	    --mlflow-uri "$${MLFLOW_TRACKING_URI:-http://127.0.0.1:5000}" || exit 1; \
 	done
+
+# H5: final comparison — baseline + V2 on eval_v1 (--repeat 2), then the gate.
+# V2 is expected to PASS the release gate; the baseline is expected to FAIL it.
+# The gate result is reported, not a make error (a failed baseline is the point).
+EVAL_RELEASES ?= v1-baseline v2-structured
+
+.PHONY: live-eval
+live-eval: ## H5: baseline + V2 on eval_v1 (--repeat 2) + gate (LIVE)
+	$(LIVE_GUARD)
+	@for r in $(EVAL_RELEASES); do \
+	  echo "=== live-eval: $$r ==="; \
+	  OUT=$$($(PY) pipeline/evaluate.py --release "$$r" --eval eval_v1 --repeat 2 \
+	    --experiment intake-release \
+	    --mlflow-uri "$${MLFLOW_TRACKING_URI:-http://127.0.0.1:5000}" 2>/dev/null) || exit 1; \
+	  DIR=$$(echo "$$OUT" | grep -oE 'dir=[^ ]+' | head -1 | sed 's/dir=//'); \
+	  echo "  run dir: $$DIR"; \
+	  $(PY) pipeline/validate.py --run-dir "$$DIR" --profile release \
+	    --mlflow-uri "$${MLFLOW_TRACKING_URI:-http://127.0.0.1:5000}" \
+	    && echo "  [gate] $$r: PASSED" || echo "  [gate] $$r: FAILED"; \
+	done
