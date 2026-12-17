@@ -12,16 +12,27 @@ the one `evaluate` will produce.
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 
-from pipeline.evaluate import build_lineage_for
+from pipeline.evaluate import RUNS, build_lineage_for
 
 
 def prepare(release_id: str, eval_version: str) -> str:
-    """Return the run key for (release_id, eval_version). Logs to stderr only."""
-    _lin, key, cfg, _model = build_lineage_for(release_id, eval_version)
+    """Return the run key for (release_id, eval_version). Logs to stderr only.
+
+    Also creates ``artifacts/runs/<key>/lineage.json`` so the downstream
+    ``evaluate --run-key`` (DAG mode) can resolve the run dir. The dir is
+    deliberately NOT complete (no metrics.json / predictions.jsonl yet), so
+    ``evaluate`` runs inference and fills those in.
+    """
+    lin, key, cfg, _model = build_lineage_for(release_id, eval_version)
+    run_dir = RUNS / key
+    run_dir.mkdir(parents=True, exist_ok=True)
+    (run_dir / "lineage.json").write_text(
+        json.dumps(lin, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"[prepare] release={cfg['release_id']} eval={eval_version} "
-          f"key={key}", file=sys.stderr)
+          f"key={key} dir={run_dir}", file=sys.stderr)
     return key
 
 

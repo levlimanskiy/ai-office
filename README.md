@@ -58,6 +58,33 @@ returns 502/503, run this ladder in order and stop at the first failing rung
 
 Rungs 1–3 were verified in H1 (`handoff/results/H1/ladder.log`).
 
+## Airflow (P10)
+A single manual DAG `intake_release` drives the release pipeline
+(`prepare → evaluate → validate → publish`), calling the **same** CLIs as `make
+release` inside a dedicated project venv (`/opt/intake-venv`) so the pipeline's
+deps never clash with Airflow's (PLAN.md §12). `evaluate` runs on a 1-slot
+`ollama_gpu` pool to serialize GPU access and has `retries=2`.
+
+```bash
+# build + bring up the orchestrator (mlflow + airflow standalone)
+docker compose --profile orchestration build airflow
+docker compose --profile orchestration up -d airflow
+
+# sanity (CPU-only, no inference)
+docker compose run --rm airflow airflow dags list-import-errors   # expect: empty
+docker compose run --rm airflow airflow dags list                 # expect: intake_release
+
+# the four §12 demonstrations (LIVE — a human handoff, H8)
+export ALLOW_LIVE_LLM=1 OLLAMA_BASE_URL=http://localhost:11434
+bash scripts/airflow_evidence.sh
+docker compose --profile orchestration down
+```
+
+`scripts/airflow_evidence.sh` captures the dependency graph, a successful run
+(`v2-structured`/`eval_v1`), a blocked run (`v3-fast`/`eval_v1`, asserting
+`releases/current.json` is byte-identical), and the retry/idempotent-rerun
+demonstrations under `artifacts/airflow/`. See `handoff/H8-P10-airflow.md`.
+
 ## Notes
 - `FakeClient` is used **only** in tests/CI. All reported quality numbers come from real
   Ollama inference (see `artifacts/reference/` and MLflow).

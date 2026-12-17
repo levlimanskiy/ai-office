@@ -33,6 +33,9 @@ COPY pipeline/ /opt/project/pipeline/
 COPY configs/  /opt/project/configs/
 COPY prompts/  /opt/project/prompts/
 COPY eval/     /opt/project/eval/
+# lineage.collect_lineage reads REPO/requirements-pipeline.txt for its sha256,
+# so it must live in the project tree (not just /tmp for the pip install).
+COPY requirements-pipeline.txt /opt/project/requirements-pipeline.txt
 
 # releases/, artifacts/, logs/ are runtime state — bind-mounted in compose
 # (host-owned, so the human can read/modify what the DAG writes). Create the
