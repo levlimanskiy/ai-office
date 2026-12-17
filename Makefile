@@ -41,6 +41,31 @@ gen-data: ## Regenerate synthetic eval/dev datasets + manifest (deterministic, s
 verify-data: ## Dataset integrity checks (ids, enums, INNs, grounding, hashes)
 	$(PY) pipeline/dataset.py --verify
 
+# P11: run the CI checks locally (PLAN.md §15). Same commands as .github/workflows/ci.yml:
+# a clean venv (ruff -> check_no_secrets -> dataset --verify -> pytest) plus a docker
+# build run with LLM_BACKEND=fake + smoke_test.sh. No Ollama, no GPU, no API keys.
+.PHONY: ci-local
+ci-local: ## P11: run the CI checks locally (clean venv + docker build LLM_BACKEND=fake)
+	@set -e; \
+	TMP=$$(mktemp -d); trap 'rm -rf "$$TMP"' EXIT; \
+	echo "  clean venv: $$TMP/venv"; \
+	$(UV) venv --python 3.12 "$$TMP/venv"; \
+	VIRTUAL_ENV="$$TMP/venv" $(UV) pip install -r requirements-dev.txt; \
+	PY="$$TMP/venv/bin/python"; \
+	echo "=== ruff ===";            "$$TMP/venv/bin/ruff" check .; \
+	echo "=== check_no_secrets ==="; "$$PY" scripts/check_no_secrets.py; \
+	echo "=== dataset --verify ==="; "$$PY" -m pipeline.dataset --verify; \
+	echo "=== pytest ===";           "$$PY" -m pytest -q; \
+	echo "=== docker-smoke ==="; \
+	docker build -t intake-service:ci .; \
+	docker run -d --name intake-smoke -p 8000:8000 \
+	  -v "$$PWD/releases:/app/releases:ro" -e LLM_BACKEND=fake intake-service:ci; \
+	for i in $$(seq 1 30); do curl -sf http://127.0.0.1:8000/health >/dev/null && break; sleep 2; done; \
+	curl -sf http://127.0.0.1:8000/health >/dev/null; \
+	BASE_URL=http://127.0.0.1:8000 bash scripts/smoke_test.sh; \
+	docker rm -f intake-smoke || true; \
+	echo "ci-local: PASS"
+
 # --- live targets (PLAN.md §0.2: refuse unless ALLOW_LIVE_LLM=1 + >=14 GB VRAM free) ---
 define LIVE_GUARD
 @if [ "$(ALLOW_LIVE_LLM)" != "1" ]; then \

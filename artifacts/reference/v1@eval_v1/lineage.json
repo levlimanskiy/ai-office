@@ -1,0 +1,45 @@
+{
+  "git_sha": null,
+  "code_sha256": "e638bc26d0349295eddb7b4bdefad0144ccf9a28552935ce4793a7b87922eb1b",
+  "python_version": "3.12.16",
+  "requirements_sha256": "e356b30b4c21aca93a30068f1dcd46e20140efd39eac146d5dcd28049f75e78a",
+  "command": [
+    "pipeline/evaluate.py",
+    "--release",
+    "v1-baseline",
+    "--eval",
+    "eval_v1",
+    "--repeat",
+    "2",
+    "--experiment",
+    "intake-release",
+    "--mlflow-uri",
+    "http://127.0.0.1:5000"
+  ],
+  "release_config_sha256": "e6e6f5de23b0363e14f88e0f1c5a9ff32b3d8e7257563c40d6a48a4814ed7558",
+  "prompt_sha256": "081bcb44abf785710fadce1bdac0819aa852f260e22dcc07e567e6175a97469f",
+  "schema_sha256": "d98dc4966111b4f4d31cb6882bf628711065b51e8b32f5f30012234788e66844",
+  "eval_version": "eval_v1",
+  "eval_sha256": "d1ff572540c6950accecb927c3281ea5562f17d7321fd78e357ef7fa21eeea8d",
+  "dev_sha256": "8e9fd3c9b11c8e38c436d5bf1b4144239089bd03c8393b7bda1bf1b73feb6fd6",
+  "gate_sha256": "1a7a59c1fc1dd2e5ce4da7ff26a100ab634b9f02556181e8c22403efb3cf4772",
+  "seed": 42,
+  "options": {
+    "temperature": 0,
+    "top_k": 1,
+    "top_p": 1.0,
+    "seed": 42,
+    "num_ctx": 4096,
+    "num_predict": 384
+  },
+  "ollama_version": "0.40.19",
+  "model_name": "qwen2.5:14b",
+  "model_digest": "7cdf5a0187d5c58cc5d369b255592f7841d1c4696d45a8c8a9489440385b22f6",
+  "gpu": {
+    "name": "NVIDIA GeForce RTX 3090",
+    "driver_version": "620.73.04",
+    "memory_total": "24576 MiB"
+  },
+  "host": "NewHorizons",
+  "started_at": "2026-12-16T12:11:29+00:00"
+}

@@ -6,9 +6,11 @@ on:
   pull_request:
 
 # PLAN.md §15 — CI must run without GPU, model download, or API keys.
-# P1 skeleton: ruff + pytest (all LLM paths mocked).
-# P11 adds: check_no_secrets, `pipeline.dataset --verify`, the reference-gate
-# test, and the docker-smoke job (build + LLM_BACKEND=fake + smoke_test.sh).
+#   checks:      ruff -> check_no_secrets -> dataset --verify -> pytest
+#                (all LLM paths via FakeClient; includes the reference-gate test)
+#   docker-smoke: build the service image, run with LLM_BACKEND=fake, smoke_test.sh
+# CI never needs Ollama. Reported quality numbers come from real Ollama runs whose
+# metadata is stored in artifacts/reference/ and MLflow (README states this plainly).
 
 jobs:
   checks:
@@ -24,5 +26,35 @@ jobs:
         run: python -m pip install -r requirements-dev.txt
       - name: Ruff
         run: ruff check .
-      - name: Tests (all LLM paths mocked)
-        run: python -m pytest
+      - name: Secret scan
+        run: python scripts/check_no_secrets.py
+      - name: Dataset integrity (hashes vs eval/manifest.json)
+        run: python -m pipeline.dataset --verify
+      - name: Tests (all LLM paths mocked; includes reference-gate test)
+        run: python -m pytest -q
+
+  docker-smoke:
+    needs: checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build service image
+        run: docker build -t intake-service:ci .
+      - name: Run with LLM_BACKEND=fake (releases/ mounted read-only)
+        run: |
+          docker run -d --name intake-smoke \
+            -p 8000:8000 \
+            -v "$PWD/releases:/app/releases:ro" \
+            -e LLM_BACKEND=fake \
+            intake-service:ci
+          # wait for /health
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:8000/health >/dev/null; then break; fi
+            sleep 2
+          done
+          curl -sf http://127.0.0.1:8000/health >/dev/null
+      - name: Smoke test (/health, /version, one /predict)
+        run: BASE_URL=http://127.0.0.1:8000 bash scripts/smoke_test.sh
+      - name: Cleanup
+        if: always()
+        run: docker rm -f intake-smoke || true

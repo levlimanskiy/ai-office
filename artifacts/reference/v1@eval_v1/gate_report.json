@@ -1,13 +1,10 @@
 {
-  "demonstration": "baseline_failed",
-  "run_key": "e811ba7a3253",
-  "eval_version": "dev_v1",
-  "profile": "release",
   "status": "failed",
+  "profile": "release",
   "checks": [
     {
       "metric": "routing_macro_f1",
-      "value": 0.06274131274131274,
+      "value": 0.2252450980392157,
       "op": ">=",
       "threshold": 0.95,
       "ok": false,
@@ -15,7 +12,7 @@
     },
     {
       "metric": "extraction_micro_f1",
-      "value": 0.256198347107438,
+      "value": 0.4126984126984127,
       "op": ">=",
       "threshold": 0.85,
       "ok": false,
@@ -23,7 +20,7 @@
     },
     {
       "metric": "critical_field_accuracy",
-      "value": 0.16666666666666666,
+      "value": 0.29411764705882354,
       "op": ">=",
       "threshold": 0.75,
       "ok": false,
@@ -31,7 +28,7 @@
     },
     {
       "metric": "final_schema_valid_rate",
-      "value": 0.275,
+      "value": 0.4,
       "op": ">=",
       "threshold": 0.95,
       "ok": false,
@@ -55,15 +52,15 @@
     },
     {
       "metric": "invalid_review_recall",
-      "value": 1.0,
+      "value": 0.6666666666666666,
       "op": ">=",
       "threshold": 1.0,
-      "ok": true,
+      "ok": false,
       "primary": false
     },
     {
       "metric": "false_review_rate_normal",
-      "value": 0.75,
+      "value": 0.6923076923076923,
       "op": "<=",
       "threshold": 0.2,
       "ok": false,
@@ -79,22 +76,14 @@
     },
     {
       "metric": "latency_p95_s",
-      "value": 2.13289129199984,
+      "value": 2.1185698640001647,
       "op": "<=",
       "threshold": 15.0,
-      "ok": true,
-      "primary": false
-    },
-    {
-      "metric": "vram_peak_gb",
-      "value": 9.363,
-      "op": "<=",
-      "threshold": 12.0,
       "ok": true,
       "primary": false
     }
   ],
   "regression": [],
-  "metrics_sha256": "9897a97072184176f155b3e0f19d6adba568852e84a823e8385056a287577b78",
-  "gate_sha256": "c23fc860a8ae546629675696b722bf8fa87bd8eedba1979e046f89b9d4dbc074"
+  "metrics_sha256": "bfb4cda2413833f1bbda46e5562a671304b503026bcc18577b3bae1f8272d31c",
+  "gate_sha256": "1d8be6a63aa3cc0196e5ed69d64ffdd53a48cdc9bc8de9368bde6ed8bde2cea9"
 }

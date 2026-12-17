@@ -142,7 +142,8 @@ class TestReportSerialization:
         assert d["status"] == "passed"
         assert d["profile"] == "release"
         assert d["metrics_sha256"] and d["gate_sha256"]
-        assert len(d["checks"]) == 11
+        # 10 release checks (vram_peak_gb dropped from the gate, author decision 2026-12-17).
+        assert len(d["checks"]) == 10
 
     def test_write_report(self, gate, tmp_path):
         r = evaluate_gate(V2_DEV, gate, "release")

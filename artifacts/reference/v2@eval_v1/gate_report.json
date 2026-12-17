@@ -1,9 +1,6 @@
 {
-  "demonstration": "v2_passed",
-  "run_key": "4dc02034c287",
-  "eval_version": "dev_v1",
-  "profile": "release",
   "status": "passed",
+  "profile": "release",
   "checks": [
     {
       "metric": "routing_macro_f1",
@@ -15,7 +12,7 @@
     },
     {
       "metric": "extraction_micro_f1",
-      "value": 0.9254498714652956,
+      "value": 0.9368421052631578,
       "op": ">=",
       "threshold": 0.85,
       "ok": true,
@@ -23,7 +20,7 @@
     },
     {
       "metric": "critical_field_accuracy",
-      "value": 0.8333333333333334,
+      "value": 0.8823529411764706,
       "op": ">=",
       "threshold": 0.75,
       "ok": true,
@@ -39,7 +36,7 @@
     },
     {
       "metric": "grounding_rate",
-      "value": 0.8883495145631068,
+      "value": 0.9292929292929293,
       "op": ">=",
       "threshold": 0.8,
       "ok": true,
@@ -79,22 +76,14 @@
     },
     {
       "metric": "latency_p95_s",
-      "value": 2.147604830999626,
+      "value": 2.1950050840005133,
       "op": "<=",
       "threshold": 15.0,
-      "ok": true,
-      "primary": false
-    },
-    {
-      "metric": "vram_peak_gb",
-      "value": 9.363,
-      "op": "<=",
-      "threshold": 12.0,
       "ok": true,
       "primary": false
     }
   ],
   "regression": [],
-  "metrics_sha256": "f90c1e2d7abebe103af9231d8f2c4e51b14323903120f31ff6a9e4a4a9d1cda9",
-  "gate_sha256": "c23fc860a8ae546629675696b722bf8fa87bd8eedba1979e046f89b9d4dbc074"
+  "metrics_sha256": "510f7861f418b683e8c5dba00fbd202cadf56a0bd196e13f5a0f763bf9dc5ddf",
+  "gate_sha256": "1d8be6a63aa3cc0196e5ed69d64ffdd53a48cdc9bc8de9368bde6ed8bde2cea9"
 }

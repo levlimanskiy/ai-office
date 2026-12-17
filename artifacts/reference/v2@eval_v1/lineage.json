@@ -1,0 +1,35 @@
+{
+  "git_sha": null,
+  "code_sha256": "5d3784723660a48f1c68074317f16a44cf52c71493f987e7b23811d41ea134b3",
+  "python_version": "3.12.16",
+  "requirements_sha256": "e356b30b4c21aca93a30068f1dcd46e20140efd39eac146d5dcd28049f75e78a",
+  "command": [
+    "/opt/project/pipeline/prepare.py",
+    "--release",
+    "v2-structured",
+    "--eval",
+    "eval_v1"
+  ],
+  "release_config_sha256": "91d06d5638c4c1c91c938d6478815ef1e2c0f606357b0a520c5d17755a6edcf8",
+  "prompt_sha256": "72432845e727141b275aded6f7e0872c493da53159abed026e8bf323e38ac88d",
+  "schema_sha256": "c18a26db38a0d7c88547ff03ace28be41802eab4b7af10cb94b9cb9c5b5c7d14",
+  "eval_version": "eval_v1",
+  "eval_sha256": "d1ff572540c6950accecb927c3281ea5562f17d7321fd78e357ef7fa21eeea8d",
+  "dev_sha256": "8e9fd3c9b11c8e38c436d5bf1b4144239089bd03c8393b7bda1bf1b73feb6fd6",
+  "gate_sha256": "1a7a59c1fc1dd2e5ce4da7ff26a100ab634b9f02556181e8c22403efb3cf4772",
+  "seed": 42,
+  "options": {
+    "temperature": 0,
+    "top_k": 1,
+    "top_p": 1.0,
+    "seed": 42,
+    "num_ctx": 4096,
+    "num_predict": 384
+  },
+  "ollama_version": "0.40.19",
+  "model_name": "qwen2.5:14b",
+  "model_digest": "7cdf5a0187d5c58cc5d369b255592f7841d1c4696d45a8c8a9489440385b22f6",
+  "gpu": null,
+  "host": "b5318bbc724e",
+  "started_at": "2026-12-17T07:37:44+00:00"
+}
