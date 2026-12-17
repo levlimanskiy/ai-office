@@ -1,0 +1,80 @@
+[10:55:53] Starting stack (mlflow + airflow)...
+ Network ml_llm_default Creating 
+ Network ml_llm_default Created 
+ Container ml_llm-mlflow-1 Creating 
+ Container ml_llm-mlflow-1 Created 
+ Container ml_llm-airflow-1 Creating 
+ Container ml_llm-airflow-1 Created 
+ Container ml_llm-mlflow-1 Starting 
+ Container ml_llm-mlflow-1 Started 
+ Container ml_llm-mlflow-1 Waiting 
+ Container ml_llm-mlflow-1 Healthy 
+ Container ml_llm-airflow-1 Starting 
+ Container ml_llm-airflow-1 Started 
+[10:56:04] Waiting for the scheduler to register the DAG...
+ Container ml_llm-mlflow-1 Running 
+ Container ml_llm-airflow-run-c98fbeb163aa Creating 
+ Container ml_llm-airflow-run-c98fbeb163aa Created 
+No paused DAGs were found
+[10:56:34] Demo 1: dependency graph
+ Container ml_llm-mlflow-1 Running 
+ Container ml_llm-airflow-run-bf15be1d47e1 Creating 
+ Container ml_llm-airflow-run-bf15be1d47e1 Created 
+digraph intake_release {
+	graph [label=intake_release labelloc=t rankdir=LR]
+	evaluate [color="#000000" fillcolor="#f0ede4" label=evaluate shape=rectangle style="filled,rounded"]
+	prepare [color="#000000" fillcolor="#f0ede4" label=prepare shape=rectangle style="filled,rounded"]
+	publish [color="#000000" fillcolor="#f0ede4" label=publish shape=rectangle style="filled,rounded"]
+	validate [color="#000000" fillcolor="#f0ede4" label=validate shape=rectangle style="filled,rounded"]
+	evaluate -> validate
+	prepare -> evaluate
+	validate -> publish
+}
+[10:56:39] Demo 2: successful run (v2-structured / eval_v1)
+[10:56:43] run_id=manual__2026-12-17T07:56:42.691191+00:00
+ Container ml_llm-mlflow-1 Running 
+ Container ml_llm-airflow-run-c52f462f2112 Creating 
+ Container ml_llm-airflow-run-c52f462f2112 Created 
+dag_id         | logical_date | task_id  | state   | start_date                       | end_date                        
+===============+==============+==========+=========+==================================+=================================
+intake_release |              | prepare  | success | 2026-12-17T07:56:43.766289+00:00 | 2026-12-17T07:56:46.286138+00:00
+intake_release |              | evaluate | success | 2026-12-17T07:56:46.770824+00:00 | 2026-12-17T07:56:51.373098+00:00
+intake_release |              | validate | success | 2026-12-17T07:56:51.792969+00:00 | 2026-12-17T07:56:52.754370+00:00
+intake_release |              | publish  | success | 2026-12-17T07:56:53.863013+00:00 | 2026-12-17T07:56:54.775106+00:00
+                                                                                                                        
+[10:57:04] Demo 2: SUCCESS (all four tasks)
+[10:57:04] Demo 3: blocked run (v3-fast / eval_v1 — expected to FAIL the gate)
+[10:57:09] run_id=manual__2026-12-17T07:57:08.077618+00:00
+ Container ml_llm-mlflow-1 Running 
+ Container ml_llm-airflow-run-eaff90ea59c5 Creating 
+ Container ml_llm-airflow-run-eaff90ea59c5 Created 
+dag_id         | logical_date | task_id  | state           | start_date                       | end_date                        
+===============+==============+==========+=================+==================================+=================================
+intake_release |              | validate | failed          | 2026-12-17T07:57:13.965341+00:00 | 2026-12-17T07:57:14.866587+00:00
+intake_release |              | prepare  | success         | 2026-12-17T07:57:09.826271+00:00 | 2026-12-17T07:57:10.025752+00:00
+intake_release |              | evaluate | success         | 2026-12-17T07:57:10.872053+00:00 | 2026-12-17T07:57:13.333443+00:00
+intake_release |              | publish  | upstream_failed | 2026-12-17T07:57:15.782513+00:00 | 2026-12-17T07:57:15.782513+00:00
+                                                                                                                                
+[10:57:30] Demo 3: run state=failed (expect failed at validate); current.json byte-identical
+[10:57:30] Demo 4: idempotent rerun (same params -> same run_key, no recompute)
+[10:57:35] run_id=manual__2026-12-17T07:57:34.063272+00:00
+ Container ml_llm-mlflow-1 Running 
+ Container ml_llm-airflow-run-068067ebacbb Creating 
+ Container ml_llm-airflow-run-068067ebacbb Created 
+dag_id         | logical_date | task_id  | state   | start_date                       | end_date                        
+===============+==============+==========+=========+==================================+=================================
+intake_release |              | prepare  | success | 2026-12-17T07:57:35.922827+00:00 | 2026-12-17T07:57:36.177925+00:00
+intake_release |              | evaluate | success | 2026-12-17T07:57:36.963913+00:00 | 2026-12-17T07:57:39.391567+00:00
+intake_release |              | validate | success | 2026-12-17T07:57:39.914596+00:00 | 2026-12-17T07:57:40.822107+00:00
+intake_release |              | publish  | success | 2026-12-17T07:57:40.960597+00:00 | 2026-12-17T07:57:41.862227+00:00
+                                                                                                                        
+[10:57:55] Demo 4: run state=success; current.json unchanged
+[10:57:55] ALL DEMOS CAPTURED under artifacts/airflow/
+[10:57:55] Files:
+01_dependencies.txt
+02_success_current.json.sha256
+02_success_states.txt
+03_blocked_current.json.sha256
+03_blocked_states.txt
+04_rerun_current.json.sha256
+04_rerun_states.txt

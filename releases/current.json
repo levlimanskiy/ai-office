@@ -1,11 +1,11 @@
 {
   "release_id": "v2-structured",
   "registered_model": "intake-pipeline",
-  "model_version": "2",
-  "mlflow_run_id": "85e2877a423248ee85c45966ad256885",
-  "run_key": "f26b0e908e0e",
+  "model_version": "3",
+  "mlflow_run_id": "a8f00f1f1f054311b77855d6d798d5bf",
+  "run_key": "59c092a4f9d3",
   "eval_version": "eval_v1",
-  "gate_report_sha256": "c49d768473a26e9afa7536d280b4241906f17b14ac8527757faa6a35d03c961a",
+  "gate_report_sha256": "2c7026b222fa331c1fbb6601dad56edca23f6ff3cb9dbdd370968b622a69b77a",
   "gate_status": "passed",
   "bootstrap": false,
   "model": {
@@ -16,11 +16,11 @@
   "prompt_version": "v2",
   "schema_version": "v2",
   "git_sha": null,
-  "code_sha256": "e638bc26d0349295eddb7b4bdefad0144ccf9a28552935ce4793a7b87922eb1b",
-  "published_at": "2026-12-16T13:00:05+00:00",
+  "code_sha256": "f0f7618f013e7c719a7958e072cd6cae09737893fadb4ab8e60ecf52daea58b0",
+  "published_at": "2026-12-17T07:44:51+00:00",
   "previous": {
-    "release_id": "v1-baseline",
-    "model_version": "1",
-    "run_key": "59ee757cb7a2"
+    "release_id": "v2-structured",
+    "model_version": "2",
+    "run_key": "f26b0e908e0e"
   }
 }
