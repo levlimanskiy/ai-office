@@ -82,8 +82,8 @@ docker compose --profile orchestration down
 
 `scripts/airflow_evidence.sh` captures the dependency graph, a successful run
 (`v2-structured`/`eval_v1`), a blocked run (`v3-fast`/`eval_v1`, asserting
-`releases/current.json` is byte-identical), and the retry/idempotent-rerun
-demonstrations under `artifacts/airflow/`. See `handoff/H8-P10-airflow.md`.
+`releases/current.json` is byte-identical), and the idempotent-rerun
+demonstration under `artifacts/airflow/`. See `handoff/H8-P10-airflow.md`.
 
 ## Notes
 - `FakeClient` is used **only** in tests/CI. All reported quality numbers come from real
