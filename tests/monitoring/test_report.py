@@ -143,3 +143,23 @@ def test_load_requests_window(tmp_path) -> None:
     assert len(R.load_requests(p, 3)) == 3
     assert R.load_requests(p, 3)[-1]["request_id"] == "r9"
     assert R.load_requests(tmp_path / "missing.jsonl", 5) == []
+
+
+def test_select_records_windows_predict_not_all() -> None:
+    """Regression: the window applies to /predict records, not to all records.
+
+    A burst of /health checks after a replay must not push the /predict records
+    out of the window (which would score 0 records).
+    """
+    predicts = [_rec(request_id=f"p{i}", route="/predict") for i in range(5)]
+    healths = [_rec(request_id=f"h{i}", route="/health") for i in range(40)]
+    records = predicts + healths  # 5 /predict, then 40 /health (last 40 are health)
+    # window=5 must return the 5 /predict records, not 0 (the old bug).
+    sel = R.select_records(records, 5)
+    assert len(sel) == 5
+    assert all(r["route"] == "/predict" for r in sel)
+    # window larger than the /predict count returns all /predict records.
+    assert len(R.select_records(records, 100)) == 5
+    # no route field (synthetic) -> passes through, windowed as before.
+    plain = [_rec(request_id=f"r{i}") for i in range(10)]
+    assert len(R.select_records(plain, 3)) == 3

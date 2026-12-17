@@ -295,6 +295,20 @@ def predict_only(records: list[dict]) -> list[dict]:
     return records
 
 
+def select_records(records: list[dict], window: int | None = None) -> list[dict]:
+    """Filter to `/predict` records, then apply the rolling window.
+
+    The window applies to `/predict` records, NOT to all records: the log also
+    carries /health, /version, /v1/models, etc. Windowing before filtering would
+    push the /predict records out of the window (e.g. a burst of health checks
+    after a replay) and score 0 records.
+    """
+    records = predict_only(records)
+    if window:
+        records = records[-window:]
+    return records
+
+
 # --- rendering ---------------------------------------------------------------
 
 def render_md(report: dict[str, Any]) -> str:
@@ -364,7 +378,7 @@ def main() -> int:
     window = args.window or cfg.get("window", 50)
 
     requests_path = Path(args.requests) if args.requests else REPO / "logs" / "requests.jsonl"
-    records = predict_only(load_requests(requests_path, window))
+    records = select_records(load_requests(requests_path), window)
     reference = load_reference(REPO)
     signals = compute_signals(records, reference, cfg["signals"])
     summary = summarize(records)
