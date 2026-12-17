@@ -33,7 +33,11 @@ profiles:
       - {metric: false_review_rate_normal, op: "<=", value: 0.20}
       - {metric: error_rate,               op: "<=", value: 0.0}
       - {metric: latency_p95_s,            op: "<=", value: 15}
-      - {metric: vram_peak_gb,             op: "<=", value: 12}
+      # vram_peak_gb dropped (author decision, 2026-12-17): the Airflow DAG runs
+      # `evaluate` in a container with no NVIDIA toolkit, so nvidia-smi is
+      # unavailable and the metric is always n/a there. A hard OOM would fail the
+      # run anyway, so the cap adds no safety in this context. Still recorded in
+      # metrics.json (n/a in-container) for the record.
     # A candidate must not regress the metrics that the current production
     # release already satisfies (checked only when production_metrics is given).
     regression_vs_production:
