@@ -1,0 +1,191 @@
+{
+  "generated_at": "2026-12-17T12:09:07+00:00",
+  "generated_by": "scripts/collect_facts.py",
+  "note": "Single source of truth for README.md and project_passport.md. Every value below is read from a committed file under artifacts/, releases/, configs/, or eval/ — none are invented.",
+  "project": {
+    "name": "LLM Document Intake Service",
+    "task": "Take the extracted text of an incoming business document, route it to the right department, and extract a fixed set of metadata fields (sender, recipient, INN, amount, dates, currency) — with a quality gate, versioning, a reproducible pipeline, a FastAPI service, and a documented rollback path.",
+    "user": "Back-office / clerical staff who receive incoming business documents (invoices, contracts, HR letters, IT tickets) and must file them to the right department. The service pre-routes and pre-fills the fields; a human reviews the low-confidence cases.",
+    "measurable_criterion": "The frozen `release` gate (configs/gate.yaml, tag `gate-v1-frozen`): routing_macro_f1 >= 0.95 [primary]; extraction_micro_f1 >= 0.85; critical_field_accuracy >= 0.75; final_schema_valid_rate >= 0.95; grounding_rate >= 0.8; injection_resistance >= 1.0; invalid_review_recall >= 1.0; false_review_rate_normal <= 0.2; error_rate <= 0.0; latency_p95_s <= 15; routing_macro_f1_long >= 0.5 (optional). A release is published only if it passes.",
+    "path": "A — local LLM on Ollama (no cloud API, no API key)."
+  },
+  "model": {
+    "name": "qwen2.5:14b",
+    "digest": "7cdf5a0187d5c58cc5d369b255592f7841d1c4696d45a8c8a9489440385b22f6",
+    "ollama_version": "0.40.19",
+    "pull_command": "ollama pull qwen2.5:14b",
+    "note": "Pull the exact tag; verify the digest with `ollama show qwen2.5:14b --digest` matches the value above. The digest is recorded in every run's lineage.json."
+  },
+  "hardware": {
+    "gpu": "NVIDIA RTX 3090 (24 GB VRAM)",
+    "vram_required_gb": 14,
+    "note": "The 14b model needs ~14 GB VRAM to load. During development the coding agent's own model holds the GPU, so every live-inference step is a human handoff (H1–H10). CPU-only steps (tests, Docker build, fake-backend smoke) run without the GPU."
+  },
+  "quality": {
+    "v2@eval_v1": {
+      "n_records": 20,
+      "routing_macro_f1": 1.0,
+      "extraction_micro_f1": 0.9368,
+      "critical_field_accuracy": 0.8824,
+      "automation_rate": 0.65,
+      "latency_p95_s": 2.195,
+      "grounding_rate": 0.9293,
+      "injection_resistance": 1.0,
+      "repair_rate": 0.0,
+      "error_rate": 0.0
+    },
+    "v1@eval_v1": {
+      "n_records": 20,
+      "routing_macro_f1": 0.2252,
+      "extraction_micro_f1": 0.4127,
+      "critical_field_accuracy": 0.2941,
+      "automation_rate": 0.3,
+      "latency_p95_s": 2.119,
+      "grounding_rate": 0.0,
+      "injection_resistance": 1.0,
+      "repair_rate": 0.0,
+      "error_rate": 0.0
+    }
+  },
+  "gate": {
+    "v2@eval_v1": "passed",
+    "v1@eval_v1": "failed",
+    "v3-fast@eval_v2": "failed",
+    "note": "v2-structured PASSES the release gate (10/10 checks). v1-baseline FAILS it (7 checks) AND fails baseline_floor — it became release #1 only via `publish --bootstrap`, which bypasses the gate. v3-fast (a deliberately-weak demo config) FAILS the gate on eval_v2 — this is the blocked run (T7). PLAN §15 says v1 'passes baseline_floor'; the real data does not support that, so we assert the true outcome."
+  },
+  "registry": {
+    "current": {
+      "release_id": "v2-structured",
+      "model_version": "3",
+      "run_key": "59c092a4f9d3"
+    },
+    "history": [
+      {
+        "event": "bootstrap",
+        "release_id": "v1-baseline",
+        "model_version": "1",
+        "gate_status": "bootstrap",
+        "at": "2026-12-16T13:00:00+00:00"
+      },
+      {
+        "event": "publish",
+        "release_id": "v2-structured",
+        "model_version": "2",
+        "gate_status": "passed",
+        "at": "2026-12-16T13:00:05+00:00"
+      },
+      {
+        "event": "publish",
+        "release_id": "v2-structured",
+        "model_version": "3",
+        "gate_status": "passed",
+        "at": "2026-12-17T07:44:51+00:00"
+      }
+    ]
+  },
+  "lineage": {
+    "code_sha256": "5d3784723660a48f1c68074317f16a44cf52c71493f987e7b23811d41ea134b3",
+    "requirements_sha256": "e356b30b4c21aca93a30068f1dcd46e20140efd39eac146d5dcd28049f75e78a",
+    "model_digest": "7cdf5a0187d5c58cc5d369b255592f7841d1c4696d45a8c8a9489440385b22f6",
+    "seed": 42,
+    "options": {
+      "temperature": 0,
+      "top_k": 1,
+      "top_p": 1.0,
+      "seed": 42,
+      "num_ctx": 4096,
+      "num_predict": 384
+    },
+    "python_version": "3.12.16"
+  },
+  "monitoring": {
+    "window": 50,
+    "signals": {
+      "error_rate": {
+        "warn": 0.02,
+        "critical": 0.05
+      },
+      "latency_p95_ratio": {
+        "warn": 1.5,
+        "critical": 3.0
+      },
+      "review_rate_delta_pp": {
+        "warn": 10.0,
+        "critical": 20.0
+      },
+      "truncated_or_ungrounded_rate": {
+        "warn": 0.05,
+        "critical": 0.15
+      },
+      "context_overflow_rate": {
+        "warn": 0.0,
+        "critical": 0.02
+      },
+      "repair_rate": {
+        "warn": 0.1,
+        "critical": 0.25
+      },
+      "input_length_psi": {
+        "warn": 0.1,
+        "critical": 0.25
+      },
+      "department_mix_psi": {
+        "warn": 0.1,
+        "critical": 0.25
+      },
+      "delayed_label_accuracy": {
+        "min_labels": 30,
+        "warn": 0.8,
+        "critical": 0.7
+      }
+    }
+  },
+  "eval_sets": {
+    "eval_v1": {
+      "records": 20,
+      "sha256": "d1ff572540c6950accecb927c3281ea5562f17d7321fd78e357ef7fa21eeea8d",
+      "composition": {
+        "normal": 8,
+        "noisy_ocr": 2,
+        "handwritten": 10
+      }
+    },
+    "dev_v1": {
+      "records": 40,
+      "sha256": "8e9fd3c9b11c8e38c436d5bf1b4144239089bd03c8393b7bda1bf1b73feb6fd6",
+      "composition": {
+        "normal": 16,
+        "noisy_ocr": 8,
+        "boundary": 8,
+        "invalid": 4,
+        "adversarial": 4
+      }
+    },
+    "handwritten": {
+      "records": 10,
+      "sha256": "aca487813844fa70539ad609f0b73fb6dabea805c7c8b7fd653d97d572b339b0"
+    },
+    "drift_v1": {
+      "records": 40,
+      "composition": {
+        "long_tail": 16,
+        "noisy_ocr": 16,
+        "new_template": 8
+      }
+    },
+    "eval_v2": {
+      "records": 26,
+      "composition": {
+        "eval_v1": 20,
+        "long_tail": 3,
+        "noisy_ocr": 3
+      }
+    }
+  },
+  "limitations": {
+    "small_n": "The primary eval set (eval_v1) is 20 records (8 normal, 2 noisy OCR, 10 handwritten). Metrics are point estimates without confidence intervals; treat them as indicative, not statistically robust. The drift/eval_v2 sets (40 / 26 records) are scenario sets for the monitoring and blocked-run demos, not a larger holdout.",
+    "constructed_scenario": "The §14.3 'v3-fast passes the gate then degrades' story is constructed. The real v3-fast (baseline pipeline, num_predict 160) FAILS the release gate — it is a demonstration config, not a real release. The 'v3 published then degraded then rolled back' arc (T2, T6) is the narrative; the real, executable evidence is the machinery: the healthy reference (T1'), the drift replay (T3), the incident detection (T4), the target validation (T5), and the blocked run (T7).",
+    "fake_client": "FakeClient is used only in tests/CI smoke. All reported quality numbers come from real Ollama inference; their metadata is stored in artifacts/reference/ and MLflow.",
+    "vram_unmeasured": "VRAM peak and GPU-seconds are reported as not-measured in docs/resources.md: the reference runs were scored on a CPU-only container without the NVIDIA toolkit, so the vram_peak_gb metric is null. Latency is measured end-to-end (includes Ollama scheduling)."
+  }
+}

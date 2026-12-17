@@ -193,8 +193,9 @@ replay: ## P12: replay a dataset against a running service (needs `make serve`)
 RESOURCES_REF ?= v2@eval_v1
 
 .PHONY: facts
-facts: ## P12: generate docs/resources.md from eval artifacts (§14.5)
+facts: ## P12/P13: generate docs/resources.md (§14.5) + artifacts/passport_facts.json (P13)
 	$(PY) scripts/generate_resources.py --ref $(RESOURCES_REF)
+	$(PY) scripts/collect_facts.py
 
 # H5: final comparison — baseline + V2 on eval_v1 (--repeat 2), then the gate.
 # V2 is expected to PASS the release gate; the baseline is expected to FAIL it.
