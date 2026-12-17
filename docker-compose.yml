@@ -35,6 +35,55 @@ services:
       timeout: 3s
       retries: 5
 
+  # P10: Airflow orchestrator (profile: orchestration). Runs the intake_release
+  # DAG. The DAG's tasks call the project venv (/opt/intake-venv) inside the
+  # container; the pipeline CLIs reach the compose mlflow service and the host
+  # Ollama. Runs as the host uid so the DAG's writes to releases/ + artifacts/
+  # stay owned by the human (not root).
+  airflow:
+    profiles: ["orchestration"]
+    build:
+      context: .
+      dockerfile: docker/airflow.Dockerfile
+    image: intake-airflow:3.4.1
+    user: "${UID:-1000}:${GID:-1000}"
+    environment:
+      AIRFLOW_HOME: /opt/airflow
+      # The DAG's evaluate/validate/publish log to the compose mlflow service.
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      # The DAG's evaluate calls the host Ollama (same container->host path as api).
+      OLLAMA_BASE_URL: http://host.docker.internal:11434
+      # §0.2 safety switch: forwarded from the caller's shell, NOT hardcoded.
+      # The human exports ALLOW_LIVE_LLM=1 (see handoff/H8); the agent's shell
+      # does not, so the OllamaClient guard still blocks live inference for it.
+      ALLOW_LIVE_LLM: "${ALLOW_LIVE_LLM:-0}"
+      LLM_BACKEND: "${LLM_BACKEND:-ollama}"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      # AIRFLOW_HOME (metadata DB, logs) — host-owned, persistent.
+      - "./airflow_home:/opt/airflow"
+      # DAG folder — always the repo's dags/ (no stale copy in the image).
+      - "./dags:/opt/airflow/dags"
+      # Runtime state the DAG reads/writes (host-owned).
+      - "./releases:/opt/project/releases"
+      - "./artifacts:/opt/project/artifacts"
+      - "./logs:/opt/project/logs"
+    depends_on:
+      mlflow:
+        condition: service_healthy
+    # Initialize the DB, create the 1-slot ollama_gpu pool (idempotent), then
+    # start the standalone stack (webserver + scheduler + triggerer).
+    command: >
+      bash -c "
+        airflow db migrate;
+        airflow pools create --pool ollama_gpu --slots 1
+          --description 'serialize GPU (Ollama) access' 2>/dev/null || true;
+        airflow standalone
+      "
+
   mlflow:
     build:
       context: .

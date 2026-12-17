@@ -1,0 +1,37 @@
+release_id: v3-fast
+pipeline: baseline
+# A deliberately "fast" release candidate (PLAN.md §12 item 3 — blocked-run demo).
+# Same model as the v1 baseline, but a tighter output budget (num_predict 160 vs
+# 384) to trade quality for speed. It is EXPECTED to FAIL the `release` gate (the
+# baseline already fails 7/11) so the DAG's validate -> publish block path can be
+# demonstrated (validate=failed, publish=upstream_failed, current.json untouched).
+# This is a demonstration config, not a real release.
+model:
+  provider: ollama
+  name: qwen2.5:14b
+options:
+  temperature: 0
+  top_k: 1
+  top_p: 1.0
+  seed: 42
+  num_ctx: 4096
+  num_predict: 160   # tight budget: faster, but truncates long extractions
+think: false
+prompt:
+  version: v1
+  dir: prompts/v1
+schema_version: v1
+input:
+  max_input_chars: 4500
+  truncation: head_tail
+  head_ratio: 0.6
+  min_input_chars: 15
+repair:
+  max_retries: 0
+validation:
+  grounding: off
+  inn_checksum: false
+  type_department: false
+timeouts:
+  connect_s: 3
+  request_s: 90
