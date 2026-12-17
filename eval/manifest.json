@@ -28,6 +28,26 @@
       "boundary": 8,
       "invalid": 4,
       "adversarial": 4
+    },
+    "drift_v1": {
+      "long_tail": 16,
+      "noisy_ocr": 16,
+      "new_template": 8
+    },
+    "eval_v2": {
+      "eval_v1": 20,
+      "long_tail": 3,
+      "noisy_ocr": 3
+    }
+  },
+  "scenario_sets": {
+    "drift_v1.jsonl": {
+      "records": 40,
+      "sha256": "a12cc380cdedbc08df3c61aa049d772b3f4b246e27071b8f67501883fb406b65"
+    },
+    "eval_v2.jsonl": {
+      "records": 26,
+      "sha256": "009f4413c7410bbafb9fd60206e5d0ec3ccb319c18046f8742931c53ac77cc26"
     }
   }
 }

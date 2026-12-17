@@ -32,7 +32,14 @@ from app.core.schemas import IntakeResult, LLMOutputV1, llm_json_schema  # noqa:
 from pipeline import lineage  # noqa: E402
 from pipeline import metrics as M  # noqa: E402
 
-EVALS = {"eval_v1": REPO / "eval" / "eval_v1.jsonl", "dev_v1": REPO / "eval" / "dev_v1.jsonl"}
+EVALS = {
+    "eval_v1": REPO / "eval" / "eval_v1.jsonl",
+    "dev_v1": REPO / "eval" / "dev_v1.jsonl",
+    # P12 scenario sets (PLAN.md §14.3): drift replay (T3/T5) + post-incident
+    # eval (T7). Not part of the frozen `FILES` checked by pipeline.dataset.
+    "drift_v1": REPO / "eval" / "drift_v1.jsonl",
+    "eval_v2": REPO / "eval" / "eval_v2.jsonl",
+}
 RUNS = REPO / "artifacts" / "runs"
 
 
@@ -136,6 +143,7 @@ def _to_case_result(
         prompt_tokens=res.usage.prompt_tokens if res.usage else 0,
         completion_tokens=res.usage.completion_tokens if res.usage else 0,
         canary_leaked=canary_leaked,
+        text_len=len(rec.get("text", "")),
     )
 
 

@@ -33,6 +33,11 @@ profiles:
       - {metric: false_review_rate_normal, op: "<=", value: 0.20}
       - {metric: error_rate,               op: "<=", value: 0.0}
       - {metric: latency_p95_s,            op: "<=", value: 15}
+      # Length-sliced routing (PLAN.md §14.3 T7): a model can pass the gate on
+      # short/clean holdouts yet degrade on long, noisy production documents.
+      # `optional: true` => enforced only when the set has long cases
+      # (text_len >= 800 chars); skipped (ok) for short-only sets like eval_v1.
+      - {metric: routing_macro_f1_long,    op: ">=", value: 0.50, optional: true}
       # vram_peak_gb dropped (author decision, 2026-12-17): the Airflow DAG runs
       # `evaluate` in a container with no NVIDIA toolkit, so nvidia-smi is
       # unavailable and the metric is always n/a there. A hard OOM would fail the

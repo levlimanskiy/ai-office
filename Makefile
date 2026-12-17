@@ -92,6 +92,18 @@ mlflow-up: ## Start the MLflow tracking server (compose, 127.0.0.1:5000)
 mlflow-down: ## Stop the MLflow tracking server
 	docker compose down mlflow
 
+.PHONY: api-up
+api-up: ## Start the api service (compose, 127.0.0.1:8000)
+	docker compose up -d api
+
+.PHONY: airflow-up
+airflow-up: ## Start the Airflow orchestrator (compose, orchestration profile)
+	docker compose --profile orchestration up -d airflow
+
+.PHONY: smoke
+smoke: ## Hit a RUNNING api service: /health, /version, one /predict
+	BASE_URL=http://127.0.0.1:8000 bash scripts/smoke_test.sh
+
 # H3: bake-off — baseline pipeline on dev_v1, one candidate at a time (VRAM exclusivity)
 BAKEOFF_MODELS ?= qwen2.5:14b gemma4:12b qwen2.5:7b
 
@@ -157,6 +169,32 @@ serve: ## P8: run the FastAPI service (LIVE unless LLM_BACKEND=fake)
 	fi
 	ALLOW_LIVE_LLM=1 LLM_BACKEND=$${LLM_BACKEND:-ollama} \
 	.venv/bin/uvicorn app.service.main:app --host 127.0.0.1 --port 8000
+
+# P12: monitoring + drift replay (PLAN.md §14.1, §14.3). Both are CPU-only:
+# `monitor` reads logs/requests.jsonl + the active release's eval metrics;
+# `replay` POSTs a dataset to a running service (LLM_BACKEND=fake is fine for a
+# smoke). The live T1'/T3/T4/T6 steps (replay against a real release, rollback
+# with docker recreate) are the H9 handoff.
+REPLAY_DATASET ?= eval/drift_v1.jsonl
+REPLAY_N ?= 40
+REPLAY_SEED ?= 11
+WINDOW ?= 50
+
+.PHONY: monitor
+monitor: ## P12: score the last N request-log records against the §14.2 signals
+	$(PY) -m monitoring.report --window $(WINDOW)
+
+.PHONY: replay
+replay: ## P12: replay a dataset against a running service (needs `make serve`)
+	$(PY) scripts/replay_traffic.py --dataset $(REPLAY_DATASET) --n $(REPLAY_N) --seed $(REPLAY_SEED)
+
+# P12: §14.5 cost & resources — generated from the committed eval artifacts
+# (not typed by hand). Reads artifacts/reference/<ref>/metrics.json + lineage.json.
+RESOURCES_REF ?= v2@eval_v1
+
+.PHONY: facts
+facts: ## P12: generate docs/resources.md from eval artifacts (§14.5)
+	$(PY) scripts/generate_resources.py --ref $(RESOURCES_REF)
 
 # H5: final comparison — baseline + V2 on eval_v1 (--repeat 2), then the gate.
 # V2 is expected to PASS the release gate; the baseline is expected to FAIL it.

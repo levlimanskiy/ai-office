@@ -87,16 +87,27 @@ def evaluate_gate(
         op = chk["op"]
         threshold = float(chk["value"])
         value = metrics.get(metric)
-        ok = False if value is None else _satisfies(float(value), op, threshold)
+        optional = bool(chk.get("optional", False))
+        if value is None and optional:
+            # Optional check (e.g. routing_macro_f1_long) skipped when the set
+            # has no applicable cases — not a failure, just not measurable.
+            ok = True
+            note = "skipped (metric absent — no applicable cases)"
+        else:
+            ok = False if value is None else _satisfies(float(value), op, threshold)
+            note = None
         all_ok = all_ok and ok
-        checks.append({
+        entry = {
             "metric": metric,
             "value": None if value is None else float(value),
             "op": op,
             "threshold": threshold,
             "ok": ok,
             "primary": bool(chk.get("primary", False)),
-        })
+        }
+        if note:
+            entry["note"] = note
+        checks.append(entry)
 
     # Regression-vs-production: only when a production baseline is supplied.
     regression: list[dict[str, Any]] = []

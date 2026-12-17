@@ -142,8 +142,37 @@ class TestReportSerialization:
         assert d["status"] == "passed"
         assert d["profile"] == "release"
         assert d["metrics_sha256"] and d["gate_sha256"]
-        # 10 release checks (vram_peak_gb dropped from the gate, author decision 2026-12-17).
-        assert len(d["checks"]) == 10
+        # 11 release checks (10 + the optional routing_macro_f1_long, added P12;
+        # vram_peak_gb dropped from the gate, author decision 2026-12-17).
+        assert len(d["checks"]) == 11
+
+
+class TestOptionalLengthSlicedCheck:
+    """The routing_macro_f1_long check (PLAN.md §14.3 T7) is optional: it is
+    skipped when the set has no long cases, enforced when it does."""
+
+    def test_optional_check_skipped_when_metric_absent(self, gate):
+        # V2_DEV has no routing_macro_f1_long -> the optional check is skipped (ok).
+        r = evaluate_gate(V2_DEV, gate, "release")
+        c = next(x for x in r.checks if x["metric"] == "routing_macro_f1_long")
+        assert c["ok"] is True
+        assert c["value"] is None
+        assert "skipped" in c.get("note", "")
+        assert r.status == "passed"  # skipping does not fail the gate
+
+    def test_optional_check_enforced_when_metric_present_pass(self, gate):
+        m = dict(V2_DEV, routing_macro_f1_long=0.9)  # above the 0.50 bar
+        r = evaluate_gate(m, gate, "release")
+        c = next(x for x in r.checks if x["metric"] == "routing_macro_f1_long")
+        assert c["ok"] is True
+        assert r.status == "passed"
+
+    def test_optional_check_enforced_when_metric_present_fail(self, gate):
+        m = dict(V2_DEV, routing_macro_f1_long=0.3)  # below the 0.50 bar
+        r = evaluate_gate(m, gate, "release")
+        c = next(x for x in r.checks if x["metric"] == "routing_macro_f1_long")
+        assert c["ok"] is False
+        assert r.status == "failed"
 
     def test_write_report(self, gate, tmp_path):
         r = evaluate_gate(V2_DEV, gate, "release")

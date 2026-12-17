@@ -81,9 +81,18 @@
       "threshold": 15.0,
       "ok": true,
       "primary": false
+    },
+    {
+      "metric": "routing_macro_f1_long",
+      "value": null,
+      "op": ">=",
+      "threshold": 0.5,
+      "ok": true,
+      "primary": false,
+      "note": "skipped (metric absent — no applicable cases)"
     }
   ],
   "regression": [],
   "metrics_sha256": "510f7861f418b683e8c5dba00fbd202cadf56a0bd196e13f5a0f763bf9dc5ddf",
-  "gate_sha256": "1d8be6a63aa3cc0196e5ed69d64ffdd53a48cdc9bc8de9368bde6ed8bde2cea9"
+  "gate_sha256": "0b0be0f57f56016dae8b9986f218ee4c4020ab04a6265d15490b07e61455610f"
 }

@@ -17,6 +17,7 @@ from pipeline.metrics import (
     repeat_agreement,
     review_policy,
     routing_metrics,
+    routing_metrics_long,
     rubric_rates,
     sign_test_p,
     verdict,
@@ -83,6 +84,25 @@ class TestRouting:
         m = doc_type_accuracy(cases)
         assert m["doc_type_accuracy"] == pytest.approx(0.5)
         assert m["doc_type_accuracy_count"] == "1/2"
+
+    def test_routing_metrics_long_slices_by_length(self):
+        # Two long cases (>= 800 chars) routed correctly, one short case wrong.
+        cases = [
+            C(case_id="long1", text_len=1200, pred_department="accounting"),
+            C(case_id="long2", text_len=900, gold_department="legal",
+              pred_department="legal"),
+            C(case_id="short", text_len=200, pred_department="legal"),  # wrong
+        ]
+        m = routing_metrics_long(cases)
+        assert m["routing_macro_f1_long_n"] == 2
+        # long slice: accounting p=1 r=1 f=1; legal p=1 r=1 f=1 -> macro 1.0
+        assert m["routing_macro_f1_long"] == pytest.approx(1.0)
+
+    def test_routing_metrics_long_absent_when_no_long_cases(self):
+        cases = [C(case_id="1", text_len=100), C(case_id="2", text_len=300)]
+        m = routing_metrics_long(cases)
+        assert m["routing_macro_f1_long"] is None
+        assert m["routing_macro_f1_long_n"] == 0
 
 
 # --- extraction ---------------------------------------------------------------

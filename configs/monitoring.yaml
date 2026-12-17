@@ -1,0 +1,46 @@
+# Monitoring thresholds (PLAN.md §14.2). Rolling window = 50 requests.
+#
+# Each signal carries a `warn` and a `critical` threshold. A signal's status is
+#   ok        -> value within the warn band
+#   warn      -> past `warn`, within `critical`
+#   critical  -> past `critical`
+#
+# "above" signals (higher is worse): error_rate, latency_p95_ratio,
+#   review_rate_delta_pp, truncated_or_ungrounded_rate, context_overflow_rate,
+#   repair_rate, input_length_psi, department_mix_psi.
+# "below" signals (lower is worse): delayed_label_accuracy.
+#
+# readiness `model_digest_mismatch` is a boolean tripwire (any -> warn), handled
+# in the service /health path, not here.
+
+window: 50
+
+signals:
+  error_rate:                # 5xx / any error_code
+    warn: 0.02
+    critical: 0.05
+  latency_p95_ratio:         # live p95 / active release's eval p95
+    warn: 1.5
+    critical: 3.0
+  review_rate_delta_pp:      # (live review rate - eval review rate) in percentage points
+    warn: 10.0
+    critical: 20.0
+  truncated_or_ungrounded_rate:   # truncated_input OR ungrounded_field
+    warn: 0.05
+    critical: 0.15
+  context_overflow_rate:
+    warn: 0.0
+    critical: 0.02
+  repair_rate:
+    warn: 0.10
+    critical: 0.25
+  input_length_psi:          # PSI vs. reference (dev_v1 + eval_v1 input lengths)
+    warn: 0.10
+    critical: 0.25
+  department_mix_psi:        # PSI vs. reference (dev_v1 + eval_v1 gold departments)
+    warn: 0.10
+    critical: 0.25
+  delayed_label_accuracy:    # from /feedback, active only at >= min_labels
+    min_labels: 30
+    warn: 0.80
+    critical: 0.70

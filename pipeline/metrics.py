@@ -77,6 +77,8 @@ class CaseResult:
     latency_s: float = 0.0
     prompt_tokens: int = 0
     completion_tokens: int = 0
+    # input length (chars) — for length-sliced metrics (PLAN.md §14.3 T7)
+    text_len: int = 0
 
 
 # --- routing -----------------------------------------------------------------
@@ -115,6 +117,29 @@ def routing_metrics(cases: list[CaseResult]) -> dict[str, Any]:
         "routing_macro_f1": sum(f1s) / len(f1s) if f1s else 0.0,
         "per_department": per_dept,
         "confusion_matrix": confusion,
+    }
+
+
+# Length-sliced routing (PLAN.md §14.3 T7): the holdout is short/clean, so a
+# model can pass the gate yet degrade on long, noisy production documents. This
+# slices routing macro-F1 to the "long" cases so the gate can see that weakness.
+LONG_THRESHOLD_CHARS = 800
+
+
+def routing_metrics_long(
+    cases: list[CaseResult], threshold: int = LONG_THRESHOLD_CHARS
+) -> dict[str, Any]:
+    """routing_macro_f1 over only the long cases (text_len >= threshold).
+
+    Returns `routing_macro_f1_long: None` when the set has no long cases, so a
+    gate check on it can be marked `optional` and skipped for short-only sets.
+    """
+    long_cases = [c for c in cases if c.text_len >= threshold]
+    if not long_cases:
+        return {"routing_macro_f1_long": None, "routing_macro_f1_long_n": 0}
+    return {
+        "routing_macro_f1_long": routing_metrics(long_cases)["routing_macro_f1"],
+        "routing_macro_f1_long_n": len(long_cases),
     }
 
 
@@ -344,6 +369,7 @@ def compute_all(cases: list[CaseResult]) -> dict[str, Any]:
     """Aggregate every metric group (PLAN.md §10.1)."""
     out: dict[str, Any] = {}
     out.update(routing_metrics(cases))
+    out.update(routing_metrics_long(cases))
     out.update(doc_type_accuracy(cases))
     out.update(extraction_metrics(cases))
     out.update(critical_field_accuracy(cases))
