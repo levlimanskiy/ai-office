@@ -104,9 +104,9 @@ def rollback(
 
     _verify_target(target)
 
-    client = mlflow.MlflowClient()
     if mlflow_uri:
         mlflow.set_tracking_uri(mlflow_uri)
+    client = mlflow.MlflowClient()
 
     bad_version = current.get("model_version")
     target_version = target.get("model_version")

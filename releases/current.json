@@ -2,10 +2,10 @@
   "release_id": "v2-structured",
   "registered_model": "intake-pipeline",
   "model_version": "3",
-  "mlflow_run_id": "dd06ffd3ba5a4eecb6c455ffe7f8efaf",
+  "mlflow_run_id": "cf17b6655dbe4c829cbabc4f5f2dbf26",
   "run_key": "59c092a4f9d3",
   "eval_version": "eval_v1",
-  "gate_report_sha256": "a920bef85a0ec17df838643c5ccc63120d544fa5eecc4c7d903ed6e8a0e1a3d4",
+  "gate_report_sha256": "f443b0c35d2811efebfaca859583f2105b12d5d28c622f576802db9eb6765dee",
   "gate_status": "passed",
   "bootstrap": false,
   "model": {
@@ -16,8 +16,8 @@
   "prompt_version": "v2",
   "schema_version": "v2",
   "git_sha": null,
-  "code_sha256": "95e27d5d6eac9d69dccbc00a77513e5847c57cb620b1219d4bed40e05159966b",
-  "published_at": "2026-12-18T09:14:06+00:00",
+  "code_sha256": "f0f7618f013e7c719a7958e072cd6cae09737893fadb4ab8e60ecf52daea58b0",
+  "published_at": "2026-12-17T07:44:51+00:00",
   "previous": {
     "release_id": "v3-fast",
     "model_version": "4",
