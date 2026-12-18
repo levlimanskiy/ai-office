@@ -188,6 +188,32 @@ class TestBudgeting:
         p.run(DOC)
         assert p.last_trace.truncated is False
 
+    def test_head_only_truncation_drops_tail(self):
+        # A2: v3-fast uses head-only truncation — the tail (where long/noisy
+        # docs keep their key facts) is dropped, unlike the default head_tail.
+        long_doc = DOC + (" дополнительный текст " * 400) + " КЛЮЧЕВОЙ-ФАКТ-В-ХВОСТЕ"
+        p = _pipe(response=FLAT_OK,
+                  components=_all_components(precheck=False),
+                  input_cfg={"max_input_chars": 500, "truncation": "head",
+                             "min_input_chars": 15})
+        p.run(long_doc)
+        assert p.last_trace.truncated is True
+        # The LLM saw the head, not the tail.
+        user = p._client.calls[-1]["user"]
+        assert "КЛЮЧЕВОЙ-ФАКТ-В-ХВОСТЕ" not in user
+
+    def test_head_tail_truncation_keeps_tail(self):
+        # Default (v2): head_tail keeps the tail where long docs keep key facts.
+        long_doc = DOC + (" дополнительный текст " * 400) + " КЛЮЧЕВОЙ-ФАКТ-В-ХВОСТЕ"
+        p = _pipe(response=FLAT_OK,
+                  components=_all_components(precheck=False),
+                  input_cfg={"max_input_chars": 500, "truncation": "head_tail",
+                             "head_ratio": 0.6, "min_input_chars": 15})
+        p.run(long_doc)
+        assert p.last_trace.truncated is True
+        user = p._client.calls[-1]["user"]
+        assert "КЛЮЧЕВОЙ-ФАКТ-В-ХВОСТЕ" in user
+
     def test_context_overflow_flagged(self):
         class BigClient(FakeClient):
             def complete(self, *, system, user, schema=None, options=None):

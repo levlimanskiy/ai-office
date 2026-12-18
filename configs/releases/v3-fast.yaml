@@ -1,11 +1,21 @@
 release_id: v3-fast
-pipeline: baseline
-# A deliberately "fast" release candidate (PLAN.md §12 item 3 — blocked-run demo).
-# Same model as the v1 baseline, but a tighter output budget (num_predict 160 vs
-# 384) to trade quality for speed. It is EXPECTED to FAIL the `release` gate (the
-# baseline already fails 7/11) so the DAG's validate -> publish block path can be
-# demonstrated (validate=failed, publish=upstream_failed, current.json untouched).
-# This is a demonstration config, not a real release.
+pipeline: structured
+# A2 (PLAN.md §8.3, §14.3): a plausible latency/VRAM "optimization" that
+# PASSES the gate on the short, clean `eval_v1` holdout, then degrades on the
+# long/noisy `drift_v1` traffic. It is a CONSTRUCTED scenario (labeled as such
+# in INC-001), not a real production release.
+#
+# The "optimization" is a pure truncation regression, independent of model
+# quality: same primary model, same prompt, same output budget as v2 — the only
+# changes are (a) head-only truncation (drop the tail), (b) a small
+# max_input_chars, and (c) no repair retries. On short clean docs the key facts
+# sit in the head, so it passes; on long noisy docs the key facts (totals,
+# signatures, annex pages) sit in the tail, so it degrades.
+#
+# `max_input_chars` is the single tuning knob: it must be large enough to keep
+# the key facts of `eval_v1` docs (≤ 2500 chars) but small enough to drop the
+# tail of `drift_v1` docs. Calibrate on `dev_v1` in H10; 1500 is the PLAN §8.3
+# starting point.
 model:
   provider: ollama
   name: qwen2.5:14b
@@ -15,23 +25,34 @@ options:
   top_p: 1.0
   seed: 42
   num_ctx: 4096
-  num_predict: 160   # tight budget: faster, but truncates long extractions
+  num_predict: 384   # same output budget as v2 — the "fast" part is the input truncation
 think: false
 prompt:
-  version: v1
-  dir: prompts/v1
-schema_version: v1
+  version: v2
+  dir: prompts/v2
+schema_version: v2
 input:
-  max_input_chars: 4500
-  truncation: head_tail
-  head_ratio: 0.6
+  max_input_chars: 1500   # small budget: drops the tail of long docs (the regression)
+  truncation: head        # head-only (no tail) — the v3-fast regression
   min_input_chars: 15
 repair:
-  max_retries: 0
+  max_retries: 0          # no repair: a truncated/invalid output is not retried
 validation:
-  grounding: off
-  inn_checksum: false
-  type_department: false
+  grounding: strict
+  inn_checksum: true
+  type_department: true
 timeouts:
   connect_s: 3
   request_s: 90
+# Same deterministic components as v2 (PLAN.md §8.2 a-i) — the regression is the
+# truncation, not a missing component.
+components:
+  normalize: true          # a
+  precheck: true           # b
+  injection_scan: true     # c
+  budgeting: true          # d  (head-only, small budget — the regression)
+  rich_prompt: true        # e
+  schema_v2: true          # f
+  repair: true             # g  (max_retries: 0 — no actual retries)
+  post_validation: true    # h
+  review_aggregation: true # i

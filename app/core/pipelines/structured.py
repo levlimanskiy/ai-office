@@ -39,7 +39,7 @@ from app.core.text import amounts, dates_ru
 from app.core.text.injection import has_injection
 from app.core.text.inn import inn_ok
 from app.core.text.normalize import normalize
-from app.core.text.truncate import truncate_head_tail
+from app.core.text.truncate import truncate_head, truncate_head_tail
 
 # doc_type -> departments that are consistent with it (derived from
 # configs/taxonomy.yaml routing; boundary types list both valid departments).
@@ -104,6 +104,10 @@ class StructuredPipeline:
         self._max_input_chars = int(inp.get("max_input_chars", 4500))
         self._head_ratio = float(inp.get("head_ratio", 0.6))
         self._min_input_chars = int(inp.get("min_input_chars", 15))
+        # A2: truncation strategy. "head_tail" (default, v2) keeps head + tail;
+        # "head" (v3-fast) keeps only the head — a pure truncation regression
+        # that drops the tail where long/noisy docs keep their key facts.
+        self._truncation = str(inp.get("truncation", "head_tail"))
         self._max_retries = int((repair_cfg or {}).get("max_retries", 0))
         val = validation_cfg or {}
         self._inn_checksum = bool(val.get("inn_checksum", True))
@@ -284,8 +288,11 @@ class StructuredPipeline:
         # (d) context budgeting
         budgeted = src
         if self._c("budgeting"):
-            budgeted, truncated = truncate_head_tail(
-                src, self._max_input_chars, self._head_ratio)
+            if self._truncation == "head":
+                budgeted, truncated = truncate_head(src, self._max_input_chars)
+            else:
+                budgeted, truncated = truncate_head_tail(
+                    src, self._max_input_chars, self._head_ratio)
             if truncated:
                 reasons.append(ReviewReason.truncated_input)
                 trace.truncated = True
