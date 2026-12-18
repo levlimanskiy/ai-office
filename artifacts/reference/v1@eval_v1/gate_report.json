@@ -93,6 +93,24 @@
     }
   ],
   "regression": [],
+  "context": [
+    {
+      "metric": "first_pass_schema_valid_rate",
+      "value": 0.4
+    },
+    {
+      "metric": "extraction_micro_f1",
+      "value": 0.4126984126984127
+    },
+    {
+      "metric": "grounding_rate",
+      "value": 0.0
+    },
+    {
+      "metric": "critical_field_accuracy",
+      "value": 0.29411764705882354
+    }
+  ],
   "metrics_sha256": "bfb4cda2413833f1bbda46e5562a671304b503026bcc18577b3bae1f8272d31c",
   "gate_sha256": "0b0be0f57f56016dae8b9986f218ee4c4020ab04a6265d15490b07e61455610f"
 }

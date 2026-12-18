@@ -37,12 +37,25 @@ def load_gate(path: Path = DEFAULT_GATE) -> dict[str, Any]:
     return cfg
 
 
+# Honest, non-gated metrics surfaced for context (Tier B / B3).
+# `final_schema_valid_rate` is 1.0 by construction (coerce-to-null), so
+# `first_pass_schema_valid_rate` is the real signal; the others are the
+# sub-1.0 metrics that actually discriminate on eval_v1.
+CONTEXT_METRICS = (
+    "first_pass_schema_valid_rate",
+    "extraction_micro_f1",
+    "grounding_rate",
+    "critical_field_accuracy",
+)
+
+
 @dataclass
 class GateReport:
     status: str  # "passed" | "failed"
     profile: str
     checks: list[dict[str, Any]] = field(default_factory=list)
     regression: list[dict[str, Any]] = field(default_factory=list)
+    context: list[dict[str, Any]] = field(default_factory=list)
     metrics_sha256: str = ""
     gate_sha256: str = ""
 
@@ -56,6 +69,7 @@ class GateReport:
             "profile": self.profile,
             "checks": self.checks,
             "regression": self.regression,
+            "context": self.context,
             "metrics_sha256": self.metrics_sha256,
             "gate_sha256": self.gate_sha256,
         }
@@ -147,11 +161,20 @@ def evaluate_gate(
                     })
                     all_ok = all_ok and ok
 
+    # Surface the honest, non-gated metrics (B3): first_pass is the real schema
+    # signal (final is 1.0 by construction); the rest are the sub-1.0 metrics
+    # that actually discriminate on eval_v1.
+    context = [
+        {"metric": m, "value": None if metrics.get(m) is None else float(metrics[m])}
+        for m in CONTEXT_METRICS
+    ]
+
     return GateReport(
         status="passed" if all_ok else "failed",
         profile=profile,
         checks=checks,
         regression=regression,
+        context=context,
         metrics_sha256=_canonical_sha256(metrics),
         gate_sha256=_canonical_sha256(gate_cfg),
     )
@@ -205,6 +228,11 @@ def print_table(report: GateReport) -> None:
         mark = "PASS" if r["ok"] else "FAIL"
         print(f"{'[regression] ' + r.get('metric', r['rule']):30} {drop:>10} "
               f"{'':>4} {str(r.get('max_drop', '')):>10}  {mark}")
+    if report.context:
+        print("  context (not gated):")
+        for c in report.context:
+            val = "n/a" if c["value"] is None else f"{c['value']:.4f}"
+            print(f"    {c['metric']:30} {val:>10}")
     print()
 
 

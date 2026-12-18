@@ -293,6 +293,26 @@ returns 502/503, run this ladder in order and stop at the first failing rung
   `docs/resources.md`: the reference runs were scored on a CPU-only container without
   the NVIDIA toolkit, so `vram_peak_gb` is null. Latency is measured end-to-end
   (includes Ollama scheduling).
+- **`eval_v1` may be too easy (saturation).** v2 is at or near 1.0 on routing
+  (1.0), doc_type (1.0), schema validity (1.0), injection resistance (1.0), and
+  invalid-review recall (1.0). Only extraction (micro-F1 **0.937**), grounding
+  (**0.929**), and critical-field accuracy (**0.882**) are below 1.0. With 20
+  records, the set may be **too easy to discriminate** between a good and a
+  mediocre model; the gate's real teeth are the sub-1.0 extraction / grounding /
+  critical-field metrics and the `drift_v1` / `eval_v2` scenario sets.
+- **Schema validity: read `first_pass`, not `final`.** `final_schema_valid_rate`
+  is 1.0 **by construction** — the structured pipeline coerces any out-of-schema
+  value to `null`, so the final output is always schema-valid. The honest signal
+  is `first_pass_schema_valid_rate` (how often the model's raw output was already
+  valid): v2 = **1.0**, v1 baseline = **0.4**. We surface `first_pass` for this
+  reason. Gating on `first_pass` is *proposed, not yet applied* (see Tier B / B3).
+- **Grounding is field-specific, not uniform.** Grounding checks that an extracted
+  value actually appears in the source text, but the check differs per field:
+  `total_amount` and the two dates use dedicated amount/date finders;
+  `sender_inn`, `sender_name`, `recipient_name`, and `document_number` use a
+  normalized substring match; `currency` is an enum and is **not** grounded
+  against the text. So grounding is not a uniform "value-in-text" guarantee across
+  all fields.
 
 ## Privacy
 
