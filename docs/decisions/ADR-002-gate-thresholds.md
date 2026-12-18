@@ -126,3 +126,20 @@ already satisfies.
 - The V2 release candidate remains `v2-structured` (all components a–i,
   grounding on), per the author's decision; the grounding tradeoff is documented
   here and deferred to P7.
+
+## Amendment — 2026-12-18 (Tier C finalize)
+
+Two follow-on decisions, recorded here so the ADR matches the repo:
+
+1. **`vram_peak_gb` dropped from the `release` profile** (author decision,
+   2026-12-17; see the comment at `configs/gate.yaml`). The Airflow DAG runs
+   `evaluate` in a container with no NVIDIA toolkit, so `nvidia-smi` is
+   unavailable and the metric is always n/a there; a hard OOM would fail the run
+   anyway, so the cap added no safety in that context. The metric is **still
+   reported** (`vram_peak_gb`, from Ollama `/api/ps → size_vram`) — the table
+   above is the 2026-12-16 calibration record, not the current gate.
+2. **`configs/gate.lock` added** (2026-12-18) as freeze evidence: the sha256 of
+   `configs/gate.yaml` (file bytes) plus a date and this ADR reference, with a
+   test (`tests/pipeline/test_gate_lock.py`) asserting the hash matches.
+   Changing the gate now requires updating the lock **and** an ADR-002
+   amendment.
