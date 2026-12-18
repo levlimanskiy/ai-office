@@ -108,7 +108,7 @@ baseline's only safety weakness was over-flagging (false_review_rate_normal
   `schema_sha256`).
 - Per-run artifacts: `artifacts/runs/{e811ba7a3253,b101e8d2d41b,c0601c73216c,e98a7b3fde85,4dc02034c287}/`
   (`metrics.json`, `predictions.jsonl`, `per_case.csv`, `confusion_matrix.csv`, `lineage.json`).
-- `handoff/results/H4/run.log`.
+- `test_results/test_4/run.log`.
 - Note: `schema_sha256` differs across rungs as expected — L0 uses the anyOf
   V1 schema, L1 the flat V1 schema, L2–L4 the flat V2 schema. `code_sha256` and
   `model_digest` are identical across all five (same code, same model).

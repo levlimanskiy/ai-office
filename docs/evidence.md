@@ -3,7 +3,7 @@
 > This is the single index of every piece of evidence for the project. Each entry
 > links to the file that holds it. The committed artifacts under `artifacts/reference/`
 > (including `artifacts/reference/scenario/` for the §14.3 monitoring + Airflow
-> evidence) and `handoff/results/` are the **graded** evidence; the gitignored dirs
+> evidence) and `test_results/` are the **graded** evidence; the gitignored dirs
 > (`artifacts/runs/`, `artifacts/monitoring/`, `artifacts/airflow/`, `logs/`) are
 > local state (the live-run originals, now mirrored under `artifacts/reference/scenario/`).
 >
@@ -26,13 +26,13 @@
 
 | Handoff | Phase | Path | What it proves |
 |---|---|---|---|
-| H1 | P0 | `handoff/results/H1/` | model pull + digest, GPU check, §9.2 network ladder |
-| H2 | P3 | `handoff/results/H2/run.log` | Ollama schema probe (pure-JSON `message.content`) |
-| H3 | P4 | `handoff/results/H3/run.log` | bake-off (model selection) |
-| H4 | P5 | `handoff/results/H4/run.log` | ablation ladder (dev_v1) |
-| H5 | P6 | `handoff/results/H5/run.log` | final eval_v1 (V2 passed, baseline failed) |
-| H7 | P8/P9 | `handoff/results/H7/smoke.log` | live `/predict` golden check (real Ollama) |
-| H8 | P10 | `handoff/results/H8/evidence.log` | Airflow: 4 demos (graph, success, blocked, idempotent) |
+| H1 | P0 | `test_results/test_1/` | model pull + digest, GPU check, §9.2 network ladder |
+| H2 | P3 | `test_results/test_2/run.log` | Ollama schema probe (pure-JSON `message.content`) |
+| H3 | P4 | `test_results/test_3/run.log` | bake-off (model selection) |
+| H4 | P5 | `test_results/test_4/run.log` | ablation ladder (dev_v1) |
+| H5 | P6 | `test_results/test_5/run.log` | final eval_v1 (V2 passed, baseline failed) |
+| H7 | P8/P9 | `test_results/test_7/smoke.log` | live `/predict` golden check (real Ollama) |
+| H8 | P10 | `test_results/test_8/evidence.log` | Airflow: 4 demos (graph, success, blocked, idempotent) |
 | H9 | P12 | `artifacts/monitoring/` + `logs/` | monitoring: healthy ref, drift, incident, T5, T7 (see §3) |
 
 ## 3. Monitoring evidence (committed — the §14.3 scenario)
@@ -63,7 +63,7 @@
 | — | Success run | `artifacts/reference/scenario/airflow/02_success_states.txt` + `02_success_current.json.sha256` | v2 passes gate → published (12-17) |
 | — | Rerun (idempotent) | `artifacts/reference/scenario/airflow/04_rerun_states.txt` + `04_rerun_current.json.sha256` | second publish is a no-op (12-17) |
 | — | Dependency graph | `artifacts/reference/scenario/airflow/01_dependencies.txt` | the DAG structure (12-17) |
-| — | Committed transcript | `handoff/results/H8/evidence.log` | the four §12 demos (12-17) |
+| — | Committed transcript | `test_results/test_8/evidence.log` | the four §12 demos (12-17) |
 
 ## 5. Traces & screenshots
 

@@ -1,6 +1,4 @@
 {
-  "handoff": "H1",
-  "phase": "P0",
   "captured_at": "2026-12-16",
   "source": "GET localhost:11434/api/tags (read-only metadata; no inference)",
   "candidates": {
@@ -46,7 +44,7 @@
   },
   "gpu_check": "PASS — qwen2.5:14b ran at 100% GPU and answered 'ping' -> 'Pong!'",
   "notes": [
-    "gemma4:12b reports a 'thinking' capability (default true). Per PLAN.md §3, the Phase 3 probe must confirm message.content is pure JSON; if it leaks an empty thought block, this candidate is dropped.",
-    "All three candidates are unloaded after H1 (ollama ps shows only the agent's own qwen3.8:27b)."
+    "gemma4:12b reports a 'thinking' capability (default true). The schema probe must confirm message.content is pure JSON; if it leaks an empty thought block, this candidate is dropped.",
+    "All three candidates are unloaded after the run (ollama ps shows only the agent's own qwen3.8:27b)."
   ]
 }

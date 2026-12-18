@@ -12,9 +12,10 @@ artifacts/
 mlruns/
 mlflow.db
 airflow_home/
-handoff/
+test_results/
 docs/
 tests/
 .ipynb_checkpoints/
 *.md
 !README.md
+*.docx

@@ -11,7 +11,7 @@ requires-python = ">=3.12"
 line-length = 100
 target-version = "py312"
 src = ["app", "pipeline", "monitoring", "dags", "scripts", "tests"]
-extend-exclude = [".venv", "artifacts", "logs", "handoff/results", "mlruns"]
+extend-exclude = [".venv", "artifacts", "logs", "test_results", "mlruns"]
 
 [tool.ruff.lint]
 select = [

@@ -31,8 +31,17 @@ artifacts/screenshots/
 .vscode/
 .ipynb_checkpoints/
 
+# --- Agent / process files (kept locally, NOT committed) ---
+PLAN.md
+WORKFLOW.md
+audit.md
+feedback.md
+TRANSLATE.md
+handoff/H*.md
+*.docx
+
 # --- Explicitly COMMITTED (do NOT add to ignore) ---
 #   artifacts/reference/   small real results (gate reports, metrics, schema probe)
 #   releases/              current.json pointer + history.jsonl
-#   handoff/results/       human-run evidence (H1, H2, ...)
+#   test_results/          human-run evidence (test_1, test_2, ...)
 #   eval/                  datasets + manifest + changelog
