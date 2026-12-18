@@ -48,8 +48,15 @@ def load(ref: str) -> tuple[dict, dict]:
 
 
 def build(ref: str, metrics: dict, lineage: dict) -> str:
-    is_gpu = lineage.get("gpu") is not None
-    gpu_label = lineage.get("gpu") or "CPU (gpu=null)"
+    gpu = lineage.get("gpu")
+    is_gpu = gpu is not None
+    if is_gpu and isinstance(gpu, dict):
+        # lineage.gpu is {"name", "driver_version", "memory_total"} (lineage.py)
+        gpu_label = f"{gpu.get('name', 'GPU')} ({gpu.get('memory_total', '?')})"
+    elif is_gpu:
+        gpu_label = str(gpu)
+    else:
+        gpu_label = "CPU (gpu=null)"
 
     lat_p50 = _num(metrics.get("latency_p50_s"))
     lat_p95 = _num(metrics.get("latency_p95_s"))
@@ -70,8 +77,10 @@ def build(ref: str, metrics: dict, lineage: dict) -> str:
     # Order-of-magnitude energy: 1 000 docs/day × per-doc-seconds × board power.
     day_kwh = (day_s * BOARD_POWER_KW / 3600.0) if day_s else None
 
+    vram_source = metrics.get("vram_source")
     vram_line = (
-        f"{vram:.2f} GB" if vram is not None
+        f"{vram:.2f} GB" + (f" (source: `{vram_source}`)" if vram_source else "")
+        if vram is not None
         else "not measured (CPU run — `lineage.gpu` is null)"
     )
     gpu_s_line = (

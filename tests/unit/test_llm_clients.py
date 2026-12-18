@@ -149,6 +149,62 @@ class TestErrorMapping:
         c.close()
 
 
+class TestSizeVram:
+    """A1: OllamaClient.size_vram_bytes() reads /api/ps (best-effort)."""
+
+    def test_returns_size_vram_bytes(self):
+        def handler(request: httpx.Request) -> httpx.Response:
+            assert request.url.path == "/api/ps"
+            return httpx.Response(
+                200,
+                json={"models": [{"name": "qwen2.5:14b", "size_vram": 10046000000}]},
+            )
+
+        c = _client(handler)
+        assert c.size_vram_bytes() == 10046000000
+        c.close()
+
+    def test_model_not_loaded_returns_none(self):
+        def handler(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(200, json={"models": []})
+
+        c = _client(handler)
+        assert c.size_vram_bytes() is None
+        c.close()
+
+    def test_matching_model_without_size_vram_returns_none(self):
+        def handler(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(200, json={"models": [{"name": "qwen2.5:14b"}]})
+
+        c = _client(handler)
+        assert c.size_vram_bytes() is None
+        c.close()
+
+    def test_non_200_returns_none(self):
+        def handler(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(500, text="boom")
+
+        c = _client(handler)
+        assert c.size_vram_bytes() is None
+        c.close()
+
+    def test_invalid_json_returns_none(self):
+        def handler(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(200, text="not json")
+
+        c = _client(handler)
+        assert c.size_vram_bytes() is None
+        c.close()
+
+    def test_connect_error_returns_none(self):
+        def handler(request: httpx.Request) -> httpx.Response:
+            raise httpx.ConnectError("refused")
+
+        c = _client(handler)
+        assert c.size_vram_bytes() is None
+        c.close()
+
+
 class TestFakeClient:
     def test_returns_canned_string(self):
         f = FakeClient(response='{"department":"legal"}')

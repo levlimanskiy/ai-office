@@ -8,7 +8,7 @@
 ## Environment
 
 - Model: **qwen2.5:14b** (Ollama 0.40.19)
-- Compute: **CPU (gpu=null)**
+- Compute: **NVIDIA GeForce RTX 3090 (24576 MiB)**
 - Python 3.12.16; sampling seed 42 (temperature 0, top_k 1 — deterministic)
 - Reference set: `v2@eval_v1` (20 documents)
 
@@ -18,15 +18,15 @@
 |---|---|
 | Mean input tokens | 2345 |
 | Mean output tokens | 103 |
-| Latency p50 (median) | 1.64 s |
-| Latency p95 | 2.20 s |
-| VRAM peak | not measured (CPU run — `lineage.gpu` is null) |
-| CPU-seconds per document | n/a (CPU run — reported as CPU-seconds, not GPU-seconds) |
+| Latency p50 (median) | 1.71 s |
+| Latency p95 | 2.43 s |
+| VRAM peak | 9.36 GB |
+| GPU-seconds per document | 1.71 s/document |
 
 ## Throughput and queue policy
 
-- **Throughput at `NUM_PARALLEL=1`:** ≈ 2191.2 documents/hour
-  (= 3600 s / median latency 1.64 s). The service is single-flight
+- **Throughput at `NUM_PARALLEL=1`:** ≈ 2103.3 documents/hour
+  (= 3600 s / median latency 1.71 s). The service is single-flight
   (`asyncio.Semaphore(1)` around the LLM call for VRAM exclusivity), so
   throughput scales only by adding replicas, not by raising concurrency.
 - **Queue policy:** a request that cannot acquire the LLM slot within
@@ -37,9 +37,9 @@
 
 ## Capacity example
 
-- **1 000 documents/day** ≈ 27.4 CPU-minutes of model time
-  (1 000 × 1.64 s median latency).
-- **Order-of-magnitude energy:** 1 000 docs/day ≈ 0.16 kWh/day at ~0.35 kW board power (a bound, not a metered figure).
+- **1 000 documents/day** ≈ 28.5 GPU-minutes of model time
+  (1 000 × 1.71 s median latency).
+- **Order-of-magnitude energy:** 1 000 docs/day ≈ 0.17 kWh/day at ~0.35 kW board power (a bound, not a metered figure).
 
 ## Cost
 
@@ -50,7 +50,7 @@
 
 ## Data honesty
 
-- This reference run is **CPU (gpu=null)**. VRAM peak and GPU-seconds are therefore **not measured** and are reported as such rather than invented.
+- This reference run is **NVIDIA GeForce RTX 3090 (24576 MiB)**. VRAM and GPU-seconds are reported from the run.
 - Throughput uses the **median (p50)** latency as the representative
   per-document latency; the p95 is reported separately for the tail.
 

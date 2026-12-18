@@ -288,6 +288,24 @@ def evaluate(
             repeats.append(res)
             all_preds.extend(preds)
             vram = v
+        # A1: prefer Ollama's /api/ps size_vram (works in containers, no
+        # nvidia-smi needed). Falls back to the nvidia-smi samples from
+        # run_once. `vram_source` records provenance so the reader knows where
+        # the number came from. The gate does NOT check either field (A1 is
+        # read+report only).
+        if isinstance(client, OllamaClient):
+            sv = client.size_vram_bytes()
+            if sv is not None:
+                vram["vram_peak_gb"] = round(sv / (1024 ** 3), 3)
+                vram["vram_source"] = "ollama_api_ps"
+            else:
+                vram["vram_source"] = (
+                    "nvidia_smi" if vram.get("vram_peak_gb") is not None else None
+                )
+        else:
+            vram["vram_source"] = (
+                "nvidia_smi" if vram.get("vram_peak_gb") is not None else None
+            )
         base = repeats[0]
         out = M.compute_all(base)
         out.update(vram)

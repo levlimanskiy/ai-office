@@ -59,6 +59,26 @@ class OllamaClient:
     def __exit__(self, *exc) -> None:
         self.close()
 
+    def size_vram_bytes(self) -> int | None:
+        """Peak VRAM (bytes) for this model from ``GET /api/ps``, or ``None``.
+
+        Works inside containers (no ``nvidia-smi`` needed). Best-effort: any
+        transport/HTTP/parse failure returns ``None`` so a missing reading can
+        never fail an otherwise-valid run. ``size_vram`` is the model's peak
+        VRAM as reported by Ollama while the model is loaded.
+        """
+        try:
+            resp = self._client.get("/api/ps")
+            if resp.status_code != 200:
+                return None
+            for m in resp.json().get("models", []):
+                if m.get("name", "").startswith(self._model):
+                    sv = m.get("size_vram")
+                    return int(sv) if isinstance(sv, (int, float)) else None
+        except Exception:  # noqa: BLE001 — best-effort, never fail the run
+            return None
+        return None
+
     def complete(
         self,
         *,
