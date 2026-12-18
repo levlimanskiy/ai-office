@@ -76,7 +76,7 @@
     },
     {
       "metric": "latency_p95_s",
-      "value": 2.1950050840005133,
+      "value": 2.431766928999423,
       "op": "<=",
       "threshold": 15.0,
       "ok": true,
@@ -93,6 +93,6 @@
     }
   ],
   "regression": [],
-  "metrics_sha256": "510f7861f418b683e8c5dba00fbd202cadf56a0bd196e13f5a0f763bf9dc5ddf",
+  "metrics_sha256": "dbfe7544400d5a97ecf100bae6f0f2c83329229271a01253140ea128c8cfd345",
   "gate_sha256": "0b0be0f57f56016dae8b9986f218ee4c4020ab04a6265d15490b07e61455610f"
 }

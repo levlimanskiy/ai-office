@@ -1,14 +1,20 @@
 {
   "git_sha": null,
-  "code_sha256": "5d3784723660a48f1c68074317f16a44cf52c71493f987e7b23811d41ea134b3",
+  "code_sha256": "e638bc26d0349295eddb7b4bdefad0144ccf9a28552935ce4793a7b87922eb1b",
   "python_version": "3.12.16",
   "requirements_sha256": "e356b30b4c21aca93a30068f1dcd46e20140efd39eac146d5dcd28049f75e78a",
   "command": [
-    "/opt/project/pipeline/prepare.py",
+    "pipeline/evaluate.py",
     "--release",
     "v2-structured",
     "--eval",
-    "eval_v1"
+    "eval_v1",
+    "--repeat",
+    "2",
+    "--experiment",
+    "intake-release",
+    "--mlflow-uri",
+    "http://127.0.0.1:5000"
   ],
   "release_config_sha256": "91d06d5638c4c1c91c938d6478815ef1e2c0f606357b0a520c5d17755a6edcf8",
   "prompt_sha256": "72432845e727141b275aded6f7e0872c493da53159abed026e8bf323e38ac88d",
@@ -29,7 +35,11 @@
   "ollama_version": "0.40.19",
   "model_name": "qwen2.5:14b",
   "model_digest": "7cdf5a0187d5c58cc5d369b255592f7841d1c4696d45a8c8a9489440385b22f6",
-  "gpu": null,
-  "host": "b5318bbc724e",
-  "started_at": "2026-12-17T07:37:44+00:00"
+  "gpu": {
+    "name": "NVIDIA GeForce RTX 3090",
+    "driver_version": "620.73.04",
+    "memory_total": "24576 MiB"
+  },
+  "host": "NewHorizons",
+  "started_at": "2026-12-16T12:12:53+00:00"
 }
