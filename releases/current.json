@@ -1,9 +1,9 @@
 {
-  "release_id": "v3-fast",
+  "release_id": "v2-structured",
   "registered_model": "intake-pipeline",
-  "model_version": "4",
+  "model_version": "3",
   "mlflow_run_id": "dd06ffd3ba5a4eecb6c455ffe7f8efaf",
-  "run_key": "d417b33f2d1a",
+  "run_key": "59c092a4f9d3",
   "eval_version": "eval_v1",
   "gate_report_sha256": "a920bef85a0ec17df838643c5ccc63120d544fa5eecc4c7d903ed6e8a0e1a3d4",
   "gate_status": "passed",
@@ -19,8 +19,12 @@
   "code_sha256": "95e27d5d6eac9d69dccbc00a77513e5847c57cb620b1219d4bed40e05159966b",
   "published_at": "2026-12-18T09:14:06+00:00",
   "previous": {
-    "release_id": "v2-structured",
-    "model_version": "3",
-    "run_key": "59c092a4f9d3"
-  }
+    "release_id": "v3-fast",
+    "model_version": "4",
+    "run_key": "d417b33f2d1a"
+  },
+  "rolled_back_from": "v3-fast",
+  "rollback_reason": "INC-001 drift degradation",
+  "operator": "levlimanskiy",
+  "rolled_back_at": "2026-12-18T11:13:25+00:00"
 }
