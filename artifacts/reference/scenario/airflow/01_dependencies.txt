@@ -1,0 +1,13 @@
+ Container ml_llm-mlflow-1 Running 
+ Container ml_llm-airflow-run-bf15be1d47e1 Creating 
+ Container ml_llm-airflow-run-bf15be1d47e1 Created 
+digraph intake_release {
+	graph [label=intake_release labelloc=t rankdir=LR]
+	evaluate [color="#000000" fillcolor="#f0ede4" label=evaluate shape=rectangle style="filled,rounded"]
+	prepare [color="#000000" fillcolor="#f0ede4" label=prepare shape=rectangle style="filled,rounded"]
+	publish [color="#000000" fillcolor="#f0ede4" label=publish shape=rectangle style="filled,rounded"]
+	validate [color="#000000" fillcolor="#f0ede4" label=validate shape=rectangle style="filled,rounded"]
+	evaluate -> validate
+	prepare -> evaluate
+	validate -> publish
+}

@@ -1,0 +1,10 @@
+{
+  "dataset": "eval/drift_v1.jsonl",
+  "n_replayed": 40,
+  "n_ok": 40,
+  "n_error": 0,
+  "errors": [],
+  "routing_accuracy": 0.975,
+  "latency_p95_s": 3.3687,
+  "note": "service wrote these to logs/requests.jsonl; run `make monitor` (monitoring/report.py) to score the §14.2 signals"
+}

@@ -2,9 +2,10 @@
 
 > This is the single index of every piece of evidence for the project. Each entry
 > links to the file that holds it. The committed artifacts under `artifacts/reference/`
-> and `handoff/results/` are the **graded** evidence; the gitignored dirs
+> (including `artifacts/reference/scenario/` for the §14.3 monitoring + Airflow
+> evidence) and `handoff/results/` are the **graded** evidence; the gitignored dirs
 > (`artifacts/runs/`, `artifacts/monitoring/`, `artifacts/airflow/`, `logs/`) are
-> local state + the live-run evidence.
+> local state (the live-run originals, now mirrored under `artifacts/reference/scenario/`).
 >
 > **Rule (PLAN.md §0.1):** every number in `README.md` and `project_passport.md` comes
 > from a file listed here — none are invented.
@@ -34,22 +35,33 @@
 | H8 | P10 | `handoff/results/H8/evidence.log` | Airflow: 4 demos (graph, success, blocked, idempotent) |
 | H9 | P12 | `artifacts/monitoring/` + `logs/` | monitoring: healthy ref, drift, incident, T5, T7 (see §3) |
 
-## 3. Monitoring evidence (H9 — local, gitignored)
+## 3. Monitoring evidence (committed — the §14.3 scenario)
 
-| What | Path | Notes |
-|---|---|---|
-| Healthy reference (T1′) | `artifacts/monitoring/healthy_v2.md` | `overall: warn` on the healthy slice |
-| Incident (T4) | `artifacts/monitoring/incident_v3.md` | `overall: critical` on the drift slice (PSI 3.80, truncated 0.35) |
-| Replay summary (T3) | `artifacts/monitoring/replay_summary.json` | 40/40 ok, routing_accuracy 0.975 |
-| Request log (T3/T6 slices) | `logs/requests.jsonl` | the `/predict` records the signals are scored on |
-| Incident postmortem | `docs/incidents/INC-001.md` | timings (TBD for the unexecuted T6 rollback) |
+> **A3 (feedback):** the live-run evidence that was previously gitignored under
+> `artifacts/monitoring/` is now **committed** under `artifacts/reference/scenario/monitoring/`
+> so it is reachable in the repo. The gitignored originals remain as local state.
 
-## 4. Airflow evidence (H8 — local, gitignored)
+| Spec item | What | Committed path | Notes |
+|---|---|---|---|
+| T1′ | Healthy reference | `artifacts/reference/scenario/monitoring/healthy_v2.md` | `overall: warn` on the healthy slice |
+| T3 | Drift replay summary | `artifacts/reference/scenario/monitoring/replay_summary.json` | 40/40 ok, routing_accuracy 0.975 |
+| T4 | Incident detection | `artifacts/reference/scenario/monitoring/incident_v3.md` | `overall: critical` on the drift slice (PSI 3.80, truncated 0.35) |
+| T5 | Target validation (v2 vs v3 on drift) | *pending H11* | `pipeline.evaluate` of v3 + v2 on `drift_v1` (experiment `intake-drift`) |
+| T6 | Rollback runbook | *pending H12* | `make rollback` → v2 live; replay drift; signals recover |
+| — | Incident postmortem | `docs/incidents/INC-001.md` | rewritten from measured data (A2) |
 
-| What | Path | Notes |
-|---|---|---|
-| DAG run evidence | `artifacts/airflow/` | dependency graph, success run, blocked run, idempotent rerun |
-| Committed transcript | `handoff/results/H8/evidence.log` | the four §12 demos |
+## 4. Airflow evidence (committed — the §12 DAG demos)
+
+> **A3 (feedback):** the DAG-run evidence that was previously gitignored under
+> `artifacts/airflow/` is now **committed** under `artifacts/reference/scenario/airflow/`.
+
+| Spec item | What | Committed path | Notes |
+|---|---|---|---|
+| T7 | Blocked run (v3-fast on eval_v2) | `artifacts/reference/scenario/airflow/03_blocked_states.txt` + `03_blocked_current.json.sha256` | `validate` fails → `publish` is `upstream_failed`; `current.json` unchanged |
+| — | Success run | `artifacts/reference/scenario/airflow/02_success_states.txt` + `02_success_current.json.sha256` | v2 passes gate → published |
+| — | Rerun (idempotent) | `artifacts/reference/scenario/airflow/04_rerun_states.txt` + `04_rerun_current.json.sha256` | second publish is a no-op |
+| — | Dependency graph | `artifacts/reference/scenario/airflow/01_dependencies.txt` | the DAG structure |
+| — | Committed transcript | `handoff/results/H8/evidence.log` | the four §12 demos |
 
 ## 5. Traces & screenshots
 
@@ -70,12 +82,17 @@ make facts                    # regenerate artifacts/passport_facts.json
 
 ## 7. What is NOT evidence (honest framing)
 
-- **`v3-fast`** is a deliberately-weak demonstration config. It **fails** the release
-  gate on `eval_v2` (the blocked run, T7). It is not a real release and was never
-  published. The "v3 published then degraded then rolled back" arc (T2, T6) is the
-  **constructed narrative** (PLAN.md §14.3); the real, executable evidence is the
-  machinery around it (T1′, T3, T4, T5, T7).
-- **VRAM peak / GPU-seconds** are not measured in the reference runs (CPU-only
-  container, no NVIDIA toolkit). See `docs/resources.md`.
+- **`v3-fast`** is a **constructed** degradation scenario (labeled as such, per
+  PLAN.md §14.3). After the A2 redesign it is a plausible latency/VRAM
+  "optimization" (head-only truncation, small `max_input_chars`, `repair 0`) that
+  **passes** the gate on the short/clean `eval_v1` holdout, is **published**, then
+  **degrades** on the long/noisy `drift_v1` traffic and is **rolled back**. It is a
+  deliberate truncation regression, not a real production release. The blocked run
+  (T7) is `v3-fast` on `eval_v2` (long docs), where it **fails** the gate — that is
+  the separate "publish is refused" evidence.
+- **VRAM peak** is now read from Ollama `/api/ps → size_vram` (A1) and reported in
+  `metrics.json` as `vram_peak_gb` + `vram_source`. It is **not** a gate check
+  (author decision: the gate stays as-is; the metric is informational). See
+  `docs/resources.md`.
 - **Small N:** the primary eval set is 20 records. Metrics are point estimates without
   confidence intervals. See `project_passport.md` §10.
