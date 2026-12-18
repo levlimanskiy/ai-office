@@ -1,4 +1,7 @@
-"""Tests for pipeline/publish.py + rollback.py + pyfunc (PLAN.md P7).
+"""Tests for pipeline/publish.py + pyfunc (PLAN.md P7).
+
+Rollback coverage lives in the dedicated `test_rollback.py` (it reuses the
+`store` / `dirs` fixtures and `_make_run` helper in `conftest.py`).
 
 CPU-safe: a temporary SQLite MLflow store (no server), a fake run dir, and
 FakeClient for any LLM path (conftest forces LLM_BACKEND=fake). The gate-report
@@ -16,68 +19,9 @@ import yaml
 
 from pipeline import releases as R
 from pipeline.publish import REGISTERED_MODEL, PublishRefused, publish
-from pipeline.rollback import RollbackRefused, rollback
-from pipeline.validate import _canonical_sha256
+from tests.pipeline.conftest import METRICS, _make_run
 
 REPO = Path(__file__).resolve().parent.parent.parent
-GATE = yaml.safe_load((REPO / "configs" / "gate.yaml").read_text(encoding="utf-8"))
-
-METRICS = {
-    "routing_macro_f1": 1.0,
-    "extraction_micro_f1": 0.94,
-    "final_schema_valid_rate": 1.0,
-    "error_rate": 0.0,
-}
-
-
-@pytest.fixture
-def store(tmp_path, monkeypatch):
-    """Isolated SQLite MLflow store + artifact dir (no server, no repo pollution)."""
-    db = tmp_path / "mlflow.db"
-    artifacts = tmp_path / "mlartifacts"
-    monkeypatch.setenv("MLFLOW_TRACKING_URI", f"sqlite:///{db}")
-    monkeypatch.setenv("MLFLOW_ARTIFACTS_URI", f"file://{artifacts}")
-    return db
-
-
-@pytest.fixture
-def dirs(tmp_path, monkeypatch):
-    """Point the release-record helpers at a temp tree (not the real releases/)."""
-    runs = tmp_path / "runs"
-    rel = tmp_path / "releases"
-    runs.mkdir()
-    rel.mkdir()
-    monkeypatch.setattr(R, "RUNS", runs)
-    monkeypatch.setattr(R, "CURRENT", rel / "current.json")
-    monkeypatch.setattr(R, "HISTORY", rel / "history.jsonl")
-    return runs, rel
-
-
-def _make_run(runs: Path, key: str, release_id: str, gate_status: str | None) -> Path:
-    rd = runs / key
-    rd.mkdir(parents=True)
-    metrics = dict(METRICS)
-    (rd / "metrics.json").write_text(json.dumps(metrics), encoding="utf-8")
-    if gate_status is not None:
-        report = {
-            "status": gate_status,
-            "profile": "release",
-            "checks": [],
-            "regression": [],
-            "metrics_sha256": _canonical_sha256(metrics),
-            "gate_sha256": _canonical_sha256(GATE),
-        }
-        (rd / "gate_report.json").write_text(json.dumps(report), encoding="utf-8")
-    lineage = {
-        "release_id": release_id,
-        "eval_version": "eval_v1",
-        "model_name": "qwen2.5:14b",
-        "model_digest": "digest-abc",
-        "git_sha": None,
-        "code_sha256": "code-def",
-    }
-    (rd / "lineage.json").write_text(json.dumps(lineage), encoding="utf-8")
-    return rd
 
 
 class TestPublishRefusals:
@@ -152,68 +96,6 @@ class TestPublishHappyPath:
         assert cur["release_id"] == "v2-structured"
         # the bootstrap seed is now the rollback target
         assert cur["previous"]["release_id"] == "v1-baseline"
-
-
-class TestRollback:
-    def _publish_two(self, store, dirs):
-        runs, rel = dirs
-        _make_run(runs, "kboot", "v1-baseline", None)
-        publish("kboot", bootstrap=True, allow_dirty=True)
-        _make_run(runs, "kpass", "v2-structured", "passed")
-        publish("kpass", allow_dirty=True)
-        return runs, rel
-
-    def test_rollback_to_previous(self, store, dirs):
-        runs, rel = self._publish_two(store, dirs)
-        before = json.loads((rel / "current.json").read_text(encoding="utf-8"))
-        assert before["release_id"] == "v2-structured"
-
-        assert rollback(reason="regression", operator="test") == "rolled_back"
-        cur = json.loads((rel / "current.json").read_text(encoding="utf-8"))
-        assert cur["release_id"] == "v1-baseline"
-        assert cur["rolled_back_from"] == "v2-structured"
-        # the bad release is now the rollback target (so we can roll forward)
-        assert cur["previous"]["release_id"] == "v2-structured"
-
-        # MLflow aliases flipped: production -> v1, previous -> v2 (forensics)
-        import mlflow
-
-        client = mlflow.MlflowClient()
-        prod = client.get_model_version_by_alias(REGISTERED_MODEL, "production")
-        prev = client.get_model_version_by_alias(REGISTERED_MODEL, "previous")
-        assert prod.version == cur["model_version"]
-        assert prev.version == before["model_version"]
-        bad = client.get_model_version(REGISTERED_MODEL, before["model_version"])
-        assert bad.tags.get("status") == "rolled_back"
-
-    def test_rollback_idempotent(self, store, dirs):
-        self._publish_two(store, dirs)
-        rollback(to="v1-baseline", reason="first", operator="test")
-        # second rollback to the SAME target: already there -> no-op
-        assert rollback(to="v1-baseline", reason="second", operator="test") == "already_current"
-
-    def test_rollback_refuses_no_production(self, store, dirs):
-        with pytest.raises(RollbackRefused, match="no production release"):
-            rollback()
-
-    def test_rollback_refuses_unknown_target(self, store, dirs):
-        runs, rel = dirs
-        _make_run(runs, "kboot", "v1-baseline", None)
-        publish("kboot", bootstrap=True, allow_dirty=True)
-        # a release that was never published has no history event -> refused
-        with pytest.raises(RollbackRefused, match="no publish/bootstrap event"):
-            rollback(to="v2-structured")
-
-    def test_verify_target_refuses_failed_gate(self, store, dirs):
-        from pipeline.rollback import _verify_target
-
-        runs, _ = dirs
-        _make_run(runs, "kbad", "v2-structured", "failed")
-        with pytest.raises(RollbackRefused, match="not passed"):
-            _verify_target({"run_key": "kbad", "event": "publish"})
-        # a bootstrap seed is a valid target even without a passed gate
-        _make_run(runs, "kboot", "v1-baseline", None)
-        _verify_target({"run_key": "kboot", "event": "bootstrap"})  # no raise
 
 
 class TestPyfunc:
