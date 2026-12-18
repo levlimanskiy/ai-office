@@ -33,7 +33,7 @@ class TestHealthVersionReady:
         assert r.json() == {"status": "ok"}
         assert len(fake_client.calls) == 0  # liveness never calls the model
 
-    def test_version_has_release_and_git_fields(self, client):
+    def test_version_has_release_and_git_fields(self, client, current_release_id):
         r = client.get("/version")
         assert r.status_code == 200
         body = r.json()
@@ -43,7 +43,7 @@ class TestHealthVersionReady:
             "git_sha", "image_tag", "llm_backend",
         ):
             assert field in body, f"missing {field}"
-        assert body["release_id"] == "v2-structured"
+        assert body["release_id"] == current_release_id
         assert body["llm_backend"] == "fake"
 
     def test_ready_with_fake_backend(self, client):
@@ -53,7 +53,7 @@ class TestHealthVersionReady:
 
 
 class TestPredictSuccess:
-    def test_response_shape(self, client, fake_client):
+    def test_response_shape(self, client, fake_client, current_release_id):
         r = client.post("/predict", json={"text": TEXT})
         assert r.status_code == 200
         body = r.json()
@@ -65,7 +65,7 @@ class TestPredictSuccess:
         assert body["department"] == "accounting"
         assert body["needs_review"] is False
         assert body["metadata"]["document_number"] == "СЧ-1"
-        assert body["release"]["release_id"] == "v2-structured"
+        assert body["release"]["release_id"] == current_release_id
         assert len(fake_client.calls) == 1
 
     def test_request_id_generated_and_echoed(self, client):
@@ -229,13 +229,13 @@ class TestProviderFailures:
 
 
 class TestStructuredLogging:
-    def test_log_line_has_request_and_release(self, client, settings):
+    def test_log_line_has_request_and_release(self, client, settings, current_release_id):
         r = client.post("/predict", json={"text": TEXT})
         lines = _log_lines(settings.log_dir)
         assert lines, "no request log lines written"
         line = lines[-1]
         assert line["request_id"] == r.json()["request_id"]
-        assert line["release_id"] == "v2-structured"
+        assert line["release_id"] == current_release_id
         assert line["route"] == "/predict"
         assert line["http_status"] == 200
         assert line["latency_ms"] >= 0
