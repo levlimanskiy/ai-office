@@ -3,7 +3,9 @@ pipeline: structured
 # A2 (PLAN.md §8.3, §14.3): a plausible latency/VRAM "optimization" that
 # PASSES the gate on the short, clean `eval_v1` holdout, then degrades on the
 # long/noisy `drift_v1` traffic. It is a CONSTRUCTED scenario (labeled as such
-# in INC-001), not a real production release.
+# in INC-001). After H10 it PASSES the gate on `eval_v1` and is the current
+# production release; the degradation on long/noisy traffic and the rollback
+# are the still-constructed parts.
 #
 # The "optimization" is a pure truncation regression, independent of model
 # quality: same primary model, same prompt, same output budget as v2 — the only

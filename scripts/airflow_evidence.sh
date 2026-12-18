@@ -5,8 +5,10 @@
 #   1. dependencies  - `airflow dags show intake_release` (task graph)
 #   2. success       - v2-structured / eval_v1 -> all four tasks `success`,
 #                      releases/current.json updated
-#   3. blocked       - v3-fast / eval_v1 -> validate `failed`, publish
-#                      `upstream_failed`; asserts current.json byte-identical
+#   3. blocked       - v3-fast / eval_v2 (long/noisy) -> validate `failed`,
+#                      publish `upstream_failed`; asserts current.json
+#                      byte-identical (v3-fast passes eval_v1, so the blocked
+#                      run uses the long/noisy eval_v2 set)
 #   4. rerun         - re-trigger same params -> same run_key, evaluate skips
 #                      inference (new MLflow run tagged rerun_of), publish
 #                      reports already-published, current.json unchanged
@@ -114,10 +116,10 @@ printf 'current.json before=%s\nafter   =%s\n' "$before" "$after" > "$OUT/02_suc
 [ "$state2" = "success" ] || die "Demo 2: run state=$state2 (want success)"
 log "Demo 2: SUCCESS (all four tasks)"
 
-# --- Demo 3: blocked run (v3-fast / eval_v1) --------------------------------
-log "Demo 3: blocked run (v3-fast / eval_v1 — expected to FAIL the gate)"
+# --- Demo 3: blocked run (v3-fast / eval_v2, long/noisy) --------------------
+log "Demo 3: blocked run (v3-fast / eval_v2 — expected to FAIL the gate)"
 before=$(sha)
-run3=$(trigger '{"release_config":"v3-fast","eval_version":"eval_v1","gate_profile":"release"}')
+run3=$(trigger '{"release_config":"v3-fast","eval_version":"eval_v2","gate_profile":"release"}')
 log "run_id=$run3"
 state3=$(wait_run "$run3")
 capture_states "$run3" "$OUT/03_blocked_states.txt"
