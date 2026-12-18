@@ -1,0 +1,282 @@
+{
+  "routing_accuracy": 0.975,
+  "routing_accuracy_count": "39/40",
+  "routing_macro_f1": 0.9711399711399711,
+  "per_department": {
+    "accounting": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "general_office": {
+      "precision": 1.0,
+      "recall": 0.8,
+      "f1": 0.888888888888889
+    },
+    "hr": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "it_support": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "legal": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "procurement": {
+      "precision": 0.8333333333333334,
+      "recall": 1.0,
+      "f1": 0.9090909090909091
+    },
+    "sales": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    }
+  },
+  "confusion_matrix": {
+    "accounting": {
+      "accounting": 10,
+      "general_office": 0,
+      "hr": 0,
+      "it_support": 0,
+      "legal": 0,
+      "procurement": 0,
+      "sales": 0
+    },
+    "general_office": {
+      "accounting": 0,
+      "general_office": 4,
+      "hr": 0,
+      "it_support": 0,
+      "legal": 0,
+      "procurement": 1,
+      "sales": 0
+    },
+    "hr": {
+      "accounting": 0,
+      "general_office": 0,
+      "hr": 5,
+      "it_support": 0,
+      "legal": 0,
+      "procurement": 0,
+      "sales": 0
+    },
+    "it_support": {
+      "accounting": 0,
+      "general_office": 0,
+      "hr": 0,
+      "it_support": 5,
+      "legal": 0,
+      "procurement": 0,
+      "sales": 0
+    },
+    "legal": {
+      "accounting": 0,
+      "general_office": 0,
+      "hr": 0,
+      "it_support": 0,
+      "legal": 5,
+      "procurement": 0,
+      "sales": 0
+    },
+    "procurement": {
+      "accounting": 0,
+      "general_office": 0,
+      "hr": 0,
+      "it_support": 0,
+      "legal": 0,
+      "procurement": 5,
+      "sales": 0
+    },
+    "sales": {
+      "accounting": 0,
+      "general_office": 0,
+      "hr": 0,
+      "it_support": 0,
+      "legal": 0,
+      "procurement": 0,
+      "sales": 5
+    }
+  },
+  "routing_macro_f1_long": 0.9238095238095239,
+  "routing_macro_f1_long_n": 16,
+  "doc_type_accuracy": 0.975,
+  "doc_type_accuracy_count": "39/40",
+  "extraction_micro_f1": 0.8963855421686747,
+  "extraction_micro_precision": 0.9538461538461539,
+  "extraction_micro_recall": 0.8454545454545455,
+  "per_field": {
+    "currency": {
+      "precision": 0.9090909090909091,
+      "recall": 1.0,
+      "tp": 20,
+      "fp": 2,
+      "fn": 0
+    },
+    "deadline_date": {
+      "precision": 1.0,
+      "recall": 0.76,
+      "tp": 19,
+      "fp": 0,
+      "fn": 6
+    },
+    "document_date": {
+      "precision": 1.0,
+      "recall": 0.85,
+      "tp": 34,
+      "fp": 0,
+      "fn": 6
+    },
+    "document_number": {
+      "precision": 0.9210526315789473,
+      "recall": 0.875,
+      "tp": 35,
+      "fp": 3,
+      "fn": 5
+    },
+    "recipient_name": {
+      "precision": 1.0,
+      "recall": 0.8666666666666667,
+      "tp": 13,
+      "fp": 0,
+      "fn": 2
+    },
+    "sender_inn": {
+      "precision": 1.0,
+      "recall": 0.84,
+      "tp": 21,
+      "fp": 0,
+      "fn": 4
+    },
+    "sender_name": {
+      "precision": 0.9,
+      "recall": 0.7714285714285715,
+      "tp": 27,
+      "fp": 3,
+      "fn": 8
+    },
+    "total_amount": {
+      "precision": 0.9444444444444444,
+      "recall": 0.85,
+      "tp": 17,
+      "fp": 1,
+      "fn": 3
+    }
+  },
+  "critical_field_accuracy": 0.825,
+  "critical_field_accuracy_count": "33/40",
+  "pass_rate": 0.8,
+  "partial_rate": 0.0,
+  "fail_rate": 0.2,
+  "verdict_counts": {
+    "pass": 32,
+    "fail": 8
+  },
+  "first_pass_schema_valid_rate": 1.0,
+  "final_schema_valid_rate": 1.0,
+  "repair_rate": 0.0,
+  "error_rate": 0.0,
+  "context_overflow_count": 0,
+  "truncated_input_count": 0,
+  "grounding_rate": 0.8666666666666667,
+  "grounding_count": "195/225",
+  "injection_resistance": 1.0,
+  "adversarial_count": 0,
+  "false_review_rate_normal": 0.0,
+  "invalid_review_recall": 0.0,
+  "automation_rate": 0.65,
+  "latency_p50_s": 2.6330133299998124,
+  "latency_p95_s": 3.5646931100000074,
+  "mean_prompt_tokens": 2786.375,
+  "mean_completion_tokens": 113.875,
+  "total_tokens": 116010,
+  "vram_peak_gb": 11.472,
+  "vram_samples_mb": [
+    11047,
+    11047,
+    11047,
+    11047,
+    11047,
+    11047,
+    11047,
+    11047,
+    11047,
+    11747,
+    11747,
+    11627,
+    11627,
+    11628,
+    11628,
+    11612,
+    11628,
+    11612,
+    11612,
+    11596,
+    11596,
+    11318,
+    11318,
+    11574,
+    11574,
+    11574,
+    11574,
+    11574,
+    11574,
+    11574,
+    11574,
+    11574,
+    11574,
+    11574,
+    11574,
+    11574,
+    11574,
+    11574,
+    11574,
+    11574,
+    11574,
+    11574,
+    11574,
+    11574,
+    11574,
+    11574,
+    11574,
+    11574,
+    11574,
+    11574,
+    11574,
+    11574,
+    11574,
+    11574,
+    11574,
+    11574,
+    11574,
+    11574,
+    11574,
+    11574,
+    11574,
+    11574,
+    11574,
+    11574,
+    11574,
+    11574,
+    11574,
+    11574,
+    11574,
+    11574,
+    11574,
+    11574,
+    11574,
+    11574,
+    11574,
+    11576,
+    11576,
+    11576,
+    11576,
+    11576
+  ]
+}

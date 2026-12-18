@@ -3,3 +3,4 @@
 {"at": "2026-12-17T07:44:51+00:00", "eval_version": "eval_v1", "event": "publish", "gate_status": "passed", "model_version": "3", "previous_release_id": "v2-structured", "release_id": "v2-structured", "run_key": "59c092a4f9d3"}
 {"at": "2026-12-18T09:14:06+00:00", "eval_version": "eval_v1", "event": "publish", "gate_status": "passed", "model_version": "4", "previous_release_id": "v2-structured", "release_id": "v3-fast", "run_key": "d417b33f2d1a"}
 {"at": "2026-12-18T11:13:25+00:00", "event": "rollback", "model_version": "3", "operator": "levlimanskiy", "reason": "INC-001 drift degradation", "release_id": "v2-structured", "rolled_back_from": "v3-fast", "run_key": "59c092a4f9d3"}
+{"at": "2026-12-18T12:40:18+00:00", "eval_version": "eval_v1", "event": "publish", "gate_status": "passed", "model_version": "5", "previous_release_id": "v2-structured", "release_id": "v2-structured", "run_key": "1c1e8acaf3a3"}

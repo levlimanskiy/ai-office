@@ -243,16 +243,18 @@ def collect() -> dict:
             "monitoring and blocked-run demos, not a larger holdout."
         ),
         "constructed_scenario": (
-            "The §14.3 'v3-fast passes the gate then degrades' story is partly "
-            "real: after the A2 redesign, v3-fast (head-only truncation, small "
-            "max_input_chars, repair 0) PASSES the release gate on eval_v1 (H10) "
-            "and is published (production = v3-fast, previous = v2-structured). "
-            "The degradation on long/noisy traffic (eval_v2) and the rollback are "
-            "the still-constructed parts — the new config's eval_v2 run and the "
-            "T6 rollback are not yet executed as a live demo. The real, executable "
-            "evidence is the machinery: the healthy reference (T1'), the drift "
-            "replay (T3), the incident detection (T4), the target validation (T5), "
-            "and the blocked run (T7, v3-fast on eval_v2)."
+            "The §14.3 'v3-fast passes the gate then degrades' story is real and "
+            "was executed live (H11/H12, 2026-12-18): after the A2 redesign, "
+            "v3-fast (head-only truncation, small max_input_chars, repair 0) "
+            "passed the release gate on eval_v1 (H10) and was published as "
+            "production. It was then exposed to long/noisy drift traffic, the "
+            "monitoring signals raised, and the rollback to v2-structured was "
+            "executed. v2-structured (mv5) is the current production release; "
+            "v3-fast (mv4) is the previous release (tagged rolled_back). Recovery "
+            "is marginal (both remain critical on the PSI signals — traffic "
+            "properties). Committed evidence under artifacts/reference/scenario/ "
+            "(incident/recovered slices, the T5 target validation, and the T7 "
+            "blocked gate report)."
         ),
         "fake_client": (
             "FakeClient is used only in tests/CI smoke. All reported quality "
@@ -260,12 +262,16 @@ def collect() -> dict:
             "artifacts/reference/ and MLflow."
         ),
         "vram_reported": (
-            "VRAM peak is reported from the reference run (vram_peak_gb = 9.363 "
-            "GB, the loaded model footprint read from Ollama /api/ps size_vram on "
-            "the RTX 3090); see docs/resources.md and docs/provenance.md. "
-            "GPU-seconds are not measured. Some container runs (no NVIDIA "
-            "toolkit) have vram_peak_gb = null. Latency is measured end-to-end "
-            "(includes Ollama scheduling)."
+            "The final code reads the loaded-model footprint from Ollama /api/ps "
+            "size_vram (A1), falling back to nvidia-smi; vram_source records which "
+            "path produced the number. The reference run (v2@eval_v1) reports "
+            "vram_peak_gb = 9.363 GB with vram_source = null — that is the older "
+            "bare-metal run (measured before the A1 /api/ps change), not an /api/ps "
+            "reading. The H10 v3-fast run reports 8.482 GB with vram_source = "
+            "ollama_api_ps (the final code path). Container runs (no NVIDIA "
+            "toolkit) have vram_peak_gb = null. GPU-seconds are not measured; "
+            "latency is measured end-to-end (includes Ollama scheduling). See "
+            "docs/resources.md and docs/provenance.md."
         ),
     }
 

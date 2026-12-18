@@ -194,7 +194,7 @@ Response:
 ```json
 {
   "request_id": "req_...",
-  "release": {"release_id": "v3-fast", "model_version": "4",
+  "release": {"release_id": "v2-structured", "model_version": "5",
                "prompt_version": "v2", "schema_version": "v2"},
   "doc_type": "invoice",
   "department": "accounting",
@@ -209,7 +209,7 @@ Response:
 
 ```bash
 curl -s http://127.0.0.1:8000/version
-# {"release_id": "v3-fast", "model_version": "4", "run_key": "d417b33f2d1a",
+# {"release_id": "v2-structured", "model_version": "5", "run_key": "1c1e8acaf3a3",
 #  "model_name": "qwen2.5:14b", "model_digest": "7cdf5a...", "llm_backend": "ollama", ...}
 ```
 
@@ -287,23 +287,31 @@ returns 502/503, run this ladder in order and stop at the first failing rung
   bootstrap seed (release #1 via `publish --bootstrap`) to prove the gate **rejects**
   a weak model — it is not a fair "weak-but-real" baseline. `v2-structured` is the
   real baseline for comparison.
-- **Constructed scenario (partly real now).** The §14.3 "v3-fast passes the gate then
-  degrades" story is **partly real**: after the A2 redesign, `v3-fast` (head-only
-  truncation, small `max_input_chars`, `repair 0`) **passes** the release gate on
-  `eval_v1` (H10) and is published (production = v3-fast, previous = v2-structured).
-  The **degradation on long/noisy traffic** and the **rollback** to v2-structured are
-  the still-constructed parts (the new config's `drift_v1` run and the T6 rollback are
-  not yet executed as a live demo). The real, executable evidence is the machinery: the
-  healthy reference (T1′), the drift replay (T3), the incident detection (T4), the
-  target validation (T5), and the **blocked run** (T7).
+- **Constructed scenario (now fully executed).** The §14.3 "v3-fast passes the gate
+  then degrades" story is **real and was executed live** (H11/H12, 2026-12-18): after
+  the A2 redesign, `v3-fast` (head-only truncation, small `max_input_chars`,
+  `repair 0`) **passed** the release gate on `eval_v1` (H10) and was published as
+  production. It was then exposed to long/noisy drift traffic, the monitoring signals
+  raised, and the **rollback** to `v2-structured` was executed. **`v2-structured` (mv5)
+  is the current production release; `v3-fast` (mv4) is the previous release** (tagged
+  `rolled_back`). The H14 success demo re-published `v2-structured` (mv5) on `eval_v1`.
+  The recovery is marginal: `v2-structured` is slightly better on the
+  drift slice (truncation 0.325 vs 0.35) but both remain `critical` on the PSI signals
+  (properties of the traffic, not the model). The committed evidence is under
+  `artifacts/reference/scenario/` (incident/recovered slices, the T5 target validation,
+  and the T7 blocked gate report).
 - **FakeClient** is used only in tests/CI smoke. All reported quality numbers come from
   real Ollama inference; their metadata is stored in `artifacts/reference/` and MLflow.
-- **VRAM reported.** VRAM peak is reported from the reference run
-  (`vram_peak_gb` = 9.363 GB, the loaded model footprint read from Ollama
-  `/api/ps` `size_vram` on the RTX 3090); see `docs/resources.md` and
-  `docs/provenance.md`. GPU-seconds are not measured. Some container runs (no
-  NVIDIA toolkit) have `vram_peak_gb` = null. Latency is measured end-to-end
-  (includes Ollama scheduling).
+- **VRAM reported.** The final code reads the loaded-model footprint from Ollama
+  `/api/ps` `size_vram` (A1), falling back to `nvidia-smi`; `vram_source` records
+  which path produced the number. The **reference run** (`v2@eval_v1`) reports
+  `vram_peak_gb` = 9.363 GB with `vram_source` = null — that is the **older
+  bare-metal run** (measured before the A1 `/api/ps` change), not an `/api/ps`
+  reading. The **H10 `v3-fast` run** reports 8.482 GB with
+  `vram_source` = `ollama_api_ps` (the final code path). Container runs (no NVIDIA
+  toolkit) have `vram_peak_gb` = null. GPU-seconds are not measured; latency is
+  measured end-to-end (includes Ollama scheduling). See `docs/resources.md` and
+  `docs/provenance.md`.
 - **`eval_v1` may be too easy (saturation).** v2 is at or near 1.0 on routing
   (1.0), doc_type (1.0), schema validity (1.0), injection resistance (1.0), and
   invalid-review recall (1.0). Only extraction (micro-F1 **0.937**), grounding

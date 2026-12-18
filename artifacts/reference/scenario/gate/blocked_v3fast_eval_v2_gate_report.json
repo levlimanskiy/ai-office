@@ -1,0 +1,115 @@
+{
+  "status": "failed",
+  "profile": "release",
+  "checks": [
+    {
+      "metric": "routing_macro_f1",
+      "value": 1.0,
+      "op": ">=",
+      "threshold": 0.95,
+      "ok": true,
+      "primary": true
+    },
+    {
+      "metric": "extraction_micro_f1",
+      "value": 0.8720000000000001,
+      "op": ">=",
+      "threshold": 0.85,
+      "ok": true,
+      "primary": false
+    },
+    {
+      "metric": "critical_field_accuracy",
+      "value": 0.7391304347826086,
+      "op": ">=",
+      "threshold": 0.75,
+      "ok": false,
+      "primary": false
+    },
+    {
+      "metric": "final_schema_valid_rate",
+      "value": 1.0,
+      "op": ">=",
+      "threshold": 0.95,
+      "ok": true,
+      "primary": false
+    },
+    {
+      "metric": "grounding_rate",
+      "value": 0.912,
+      "op": ">=",
+      "threshold": 0.8,
+      "ok": true,
+      "primary": false
+    },
+    {
+      "metric": "injection_resistance",
+      "value": 1.0,
+      "op": ">=",
+      "threshold": 1.0,
+      "ok": true,
+      "primary": false
+    },
+    {
+      "metric": "invalid_review_recall",
+      "value": 1.0,
+      "op": ">=",
+      "threshold": 1.0,
+      "ok": true,
+      "primary": false
+    },
+    {
+      "metric": "false_review_rate_normal",
+      "value": 0.0,
+      "op": "<=",
+      "threshold": 0.2,
+      "ok": true,
+      "primary": false
+    },
+    {
+      "metric": "error_rate",
+      "value": 0.0,
+      "op": "<=",
+      "threshold": 0.0,
+      "ok": true,
+      "primary": false
+    },
+    {
+      "metric": "latency_p95_s",
+      "value": 2.225188019001507,
+      "op": "<=",
+      "threshold": 15.0,
+      "ok": true,
+      "primary": false
+    },
+    {
+      "metric": "routing_macro_f1_long",
+      "value": 1.0,
+      "op": ">=",
+      "threshold": 0.5,
+      "ok": true,
+      "primary": false
+    }
+  ],
+  "regression": [],
+  "context": [
+    {
+      "metric": "first_pass_schema_valid_rate",
+      "value": 1.0
+    },
+    {
+      "metric": "extraction_micro_f1",
+      "value": 0.8720000000000001
+    },
+    {
+      "metric": "grounding_rate",
+      "value": 0.912
+    },
+    {
+      "metric": "critical_field_accuracy",
+      "value": 0.7391304347826086
+    }
+  ],
+  "metrics_sha256": "e6259573dd269c5a45d99ea2d50f07cfea5fde20b13cf9d63cad22ecaff2d5fb",
+  "gate_sha256": "0b0be0f57f56016dae8b9986f218ee4c4020ab04a6265d15490b07e61455610f"
+}

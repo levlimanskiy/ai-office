@@ -1,0 +1,6 @@
+BASE_URL=http://127.0.0.1:8000 bash scripts/smoke_test.sh
+PASS: /health -> 200
+PASS: /version -> 200 (release_id=v2-structured, llm_backend=ollama)
+  /predict -> department=accounting
+PASS: /predict -> department=accounting (golden, real backend)
+SMOKE OK

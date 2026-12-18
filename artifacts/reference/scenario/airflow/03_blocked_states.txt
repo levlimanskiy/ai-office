@@ -1,10 +1,10 @@
  Container ml_llm-mlflow-1 Running 
- Container ml_llm-airflow-run-eaff90ea59c5 Creating 
- Container ml_llm-airflow-run-eaff90ea59c5 Created 
+ Container ml_llm-airflow-run-4dcae57c8531 Creating 
+ Container ml_llm-airflow-run-4dcae57c8531 Created 
 dag_id         | logical_date | task_id  | state           | start_date                       | end_date                        
 ===============+==============+==========+=================+==================================+=================================
-intake_release |              | validate | failed          | 2026-12-17T07:57:13.965341+00:00 | 2026-12-17T07:57:14.866587+00:00
-intake_release |              | prepare  | success         | 2026-12-17T07:57:09.826271+00:00 | 2026-12-17T07:57:10.025752+00:00
-intake_release |              | evaluate | success         | 2026-12-17T07:57:10.872053+00:00 | 2026-12-17T07:57:13.333443+00:00
-intake_release |              | publish  | upstream_failed | 2026-12-17T07:57:15.782513+00:00 | 2026-12-17T07:57:15.782513+00:00
+intake_release |              | validate | failed          | 2026-12-18T12:41:18.520099+00:00 | 2026-12-18T12:41:19.508355+00:00
+intake_release |              | prepare  | success         | 2026-12-18T12:40:33.270935+00:00 | 2026-12-18T12:40:33.484205+00:00
+intake_release |              | evaluate | success         | 2026-12-18T12:40:34.310934+00:00 | 2026-12-18T12:41:17.434498+00:00
+intake_release |              | publish  | upstream_failed | 2026-12-18T12:41:20.494283+00:00 | 2026-12-18T12:41:20.494283+00:00
                                                                                                                                 

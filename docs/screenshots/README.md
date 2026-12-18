@@ -14,7 +14,7 @@
 | # | What to capture | Filename | Notes |
 |---|---|---|---|
 | 1 | MLflow runs list (experiment `intake-model-selection`) | `mlflow_runs.png` | show v1, v2, v3 runs with their metrics |
-| 2 | MLflow registry — model `intake-llm` versions + aliases | `mlflow_registry.png` | show `production` = v2, `previous` = v3 (after rollback) |
+| 2 | MLflow registry — model `intake-pipeline` versions + aliases | `mlflow_registry.png` | show `production` = v2-structured (mv5), `previous` = v2-structured (mv3) (after H14 re-publish) |
 | 3 | MLflow trace detail (one `/predict` request) | `mlflow_trace.png` | show the trace with release/prompt/schema versions |
 
 ## Airflow (http://localhost:8080)

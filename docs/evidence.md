@@ -43,12 +43,13 @@
 
 | Spec item | What | Committed path | Notes |
 |---|---|---|---|
-| T1′ | Healthy reference | `artifacts/reference/scenario/monitoring/healthy_v2.md` | `overall: warn` on the healthy slice |
-| T3 | Drift replay summary | `artifacts/reference/scenario/monitoring/replay_summary.json` | 40/40 ok, routing_accuracy 0.975 |
-| T4 | Incident detection | `artifacts/reference/scenario/monitoring/incident_v3.md` | `overall: critical` on the drift slice (PSI 3.80, truncated 0.35) |
-| T5 | Target validation (v2 vs v3 on drift) | *pending H11* | `pipeline.evaluate` of v3 + v2 on `drift_v1` (experiment `intake-drift`) |
-| T6 | Rollback runbook | *pending H12* | `make rollback` → v2 live; replay drift; signals recover |
-| — | Incident postmortem | `docs/incidents/INC-001.md` | rewritten from measured data (A2) |
+| T1′ | Healthy reference | `artifacts/reference/scenario/monitoring/healthy_v2.md` | `overall: warn` on the healthy slice (H9, 12-17) |
+| T3 | Drift replay summary | `artifacts/reference/scenario/monitoring/replay_summary.json` | 40/40 ok, routing_accuracy 0.975 (H9, 12-17) |
+| T4 | Incident detection (v3-fast) | `artifacts/reference/scenario/monitoring/incident_v3fast.md` | `overall: critical` on the drift slice (truncated 0.35, input-len PSI 3.80, dept-mix PSI 1.52) — H11/H12, 12-18 |
+| T4′ | Incident detection (H9, superseded) | `artifacts/reference/scenario/monitoring/incident_v3.md` | `overall: critical` on the drift slice (H9, 12-17; kept for the audit trail) |
+| T5 | Target validation (v2 vs v3-fast on drift) | `artifacts/reference/scenario/gate/t5_drift_v2-structured_metrics.json` + `t5_drift_v3-fast_metrics.json` | v2 `routing_macro_f1` 0.971 vs v3-fast 0.155 on `drift_v1` (H11/H12 T5) |
+| T6 | Post-rollback recovery (v2-structured) | `artifacts/reference/scenario/monitoring/recovered_v2.md` | `overall: critical` (truncated 0.325; PSI signals unchanged — traffic properties) — H11/H12, 12-18 |
+| — | Incident postmortem | `docs/incidents/INC-001.md` | rewritten from measured data (A2 + H11/H12) |
 
 ## 4. Airflow evidence (committed — the §12 DAG demos)
 
@@ -57,11 +58,12 @@
 
 | Spec item | What | Committed path | Notes |
 |---|---|---|---|
-| T7 | Blocked run (v3-fast on eval_v2) | `artifacts/reference/scenario/airflow/03_blocked_states.txt` + `03_blocked_current.json.sha256` | `validate` fails → `publish` is `upstream_failed`; `current.json` unchanged |
-| — | Success run | `artifacts/reference/scenario/airflow/02_success_states.txt` + `02_success_current.json.sha256` | v2 passes gate → published |
-| — | Rerun (idempotent) | `artifacts/reference/scenario/airflow/04_rerun_states.txt` + `04_rerun_current.json.sha256` | second publish is a no-op |
-| — | Dependency graph | `artifacts/reference/scenario/airflow/01_dependencies.txt` | the DAG structure |
-| — | Committed transcript | `handoff/results/H8/evidence.log` | the four §12 demos |
+| T7 | Blocked gate report (v3-fast on eval_v2) | `artifacts/reference/scenario/gate/blocked_v3fast_eval_v2_gate_report.json` + `blocked_v3fast_eval_v2_metrics.json` | **FAILED** — `critical_field_accuracy` 0.739 < 0.75 (`routing_macro_f1` passed at 1.0); run `f9c032ce35f3`, H11/H12 12-18 |
+| T7′ | Blocked DAG run (12-17 pass) | `artifacts/reference/scenario/airflow/03_blocked_states.txt` + `03_blocked_current.json.sha256` | `validate` fails → `publish` is `upstream_failed`; `current.json` unchanged. **12-17 07:57, pre-redesign** — the 12-18 Airflow re-run is handoff **H14** |
+| — | Success run | `artifacts/reference/scenario/airflow/02_success_states.txt` + `02_success_current.json.sha256` | v2 passes gate → published (12-17) |
+| — | Rerun (idempotent) | `artifacts/reference/scenario/airflow/04_rerun_states.txt` + `04_rerun_current.json.sha256` | second publish is a no-op (12-17) |
+| — | Dependency graph | `artifacts/reference/scenario/airflow/01_dependencies.txt` | the DAG structure (12-17) |
+| — | Committed transcript | `handoff/results/H8/evidence.log` | the four §12 demos (12-17) |
 
 ## 5. Traces & screenshots
 
@@ -85,12 +87,14 @@ make facts                    # regenerate artifacts/passport_facts.json
 - **`v3-fast`** is a **constructed** degradation scenario (labeled as such, per
   PLAN.md §14.3). After the A2 redesign it is a plausible latency/VRAM
   "optimization" (head-only truncation, small `max_input_chars`, `repair 0`) that
-  **passes** the gate on the short/clean `eval_v1` holdout (H10) and is the
-  **current production release**; the **degradation** on the long/noisy `drift_v1`
-  traffic and the **rollback** to `v2-structured` are the still-constructed parts
-  (not yet executed as a live demo). It is a deliberate truncation regression.
-  The blocked run (T7) is `v3-fast` on `eval_v2` (long docs), where it **fails**
-  the gate — that is the separate "publish is refused" evidence.
+  **passes** the gate on the short/clean `eval_v1` holdout (H10) and was published
+  as production. The **degradation** on the long/noisy `drift_v1` traffic and the
+  **rollback** to `v2-structured` were then **executed live** (H11/H12, 2026-12-18):
+  `v3-fast` (mv4) is now the *previous* release (tagged `rolled_back`), and
+  **`v2-structured` (mv5) is the current production release**. It is a deliberate
+  truncation regression. The blocked run (T7) is `v3-fast` on `eval_v2` (long
+  docs), where it **fails** the gate on `critical_field_accuracy` (0.739 < 0.75) —
+  that is the separate "publish is refused" evidence.
 - **VRAM peak** is now read from Ollama `/api/ps → size_vram` (A1) and reported in
   `metrics.json` as `vram_peak_gb` + `vram_source`. It is **not** a gate check
   (author decision: the gate stays as-is; the metric is informational). See

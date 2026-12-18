@@ -6,7 +6,7 @@ or from git history. Nothing here is estimated.
 
 ## Release lineage (`releases/history.jsonl`)
 
-Four events, in order:
+Six events, in order:
 
 | # | event | release_id | model_version | run_key | at (UTC) | gate |
 |---|-------|-----------|:---:|---------|----------|------|
@@ -14,9 +14,15 @@ Four events, in order:
 | 2 | publish | `v2-structured` | 2 | `f26b0e908e0e` | 2026-12-16 13:00:05 | passed |
 | 3 | publish | `v2-structured` | 3 | `59c092a4f9d3` | 2026-12-17 07:44:51 | passed |
 | 4 | publish | `v3-fast` | 4 | `d417b33f2d1a` | 2026-12-18 09:14:06 | passed |
+| 5 | rollback | `v2-structured` | 3 | `59c092a4f9d3` | 2026-12-18 11:13:25 | (rollback to event 3) |
+| 6 | publish | `v2-structured` | 5 | `1c1e8acaf3a3` | 2026-12-18 12:40:18 | passed |
 
-`releases/current.json` points at event 4 (`v3-fast`, model_version 4,
-run `d417b33f2d1a`), with `previous` = event 3.
+`releases/current.json` points at event 6 — a re-publish of `v2-structured`
+(model_version 5, run `1c1e8acaf3a3`) — with `previous` = event 3
+(`v2-structured`, model_version 3, run `59c092a4f9d3`). Event 6 is the H14
+success demo (Airflow Demo 2), which re-published `v2-structured` on `eval_v1`
+and created a new MLflow model version (mv5). `v3-fast` (mv4) is tagged
+`rolled_back` in MLflow.
 
 ## Why there are two `v2-structured` publishes (mv2 vs mv3)
 
