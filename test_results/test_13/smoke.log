@@ -1,0 +1,6 @@
+PASS: /health -> 200
+PASS: /version -> 200 (release_id=v3-fast, llm_backend=fake)
+  /predict -> department=unknown
+  (llm_backend=fake: golden department check skipped — fake backend does not route)
+PASS: /predict -> 200, valid shape (fake backend)
+SMOKE OK
