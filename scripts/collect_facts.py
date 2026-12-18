@@ -162,8 +162,10 @@ def collect() -> dict:
             "v2-structured PASSES the release gate (10/10 checks). v1-baseline "
             "FAILS it (7 checks) AND fails baseline_floor — it became release #1 "
             "only via `publish --bootstrap`, which bypasses the gate. v3-fast "
-            "(a deliberately-weak demo config) FAILS the gate on eval_v2 — this is "
-            "the blocked run (T7). PLAN §15 says v1 'passes baseline_floor'; the "
+            "(a truncation-regression config: head-only truncation, small "
+            "max_input_chars, repair 0) PASSES the gate on eval_v1 (H10) but "
+            "FAILS it on eval_v2 (long/noisy) — the eval_v2 failure is the "
+            "blocked run (T7). PLAN §15 says v1 'passes baseline_floor'; the "
             "real data does not support that, so we assert the true outcome."
         ),
     }
@@ -241,24 +243,29 @@ def collect() -> dict:
             "monitoring and blocked-run demos, not a larger holdout."
         ),
         "constructed_scenario": (
-            "The §14.3 'v3-fast passes the gate then degrades' story is "
-            "constructed. The real v3-fast (baseline pipeline, num_predict 160) "
-            "FAILS the release gate — it is a demonstration config, not a real "
-            "release. The 'v3 published then degraded then rolled back' arc (T2, "
-            "T6) is the narrative; the real, executable evidence is the machinery: "
-            "the healthy reference (T1'), the drift replay (T3), the incident "
-            "detection (T4), the target validation (T5), and the blocked run (T7)."
+            "The §14.3 'v3-fast passes the gate then degrades' story is partly "
+            "real: after the A2 redesign, v3-fast (head-only truncation, small "
+            "max_input_chars, repair 0) PASSES the release gate on eval_v1 (H10) "
+            "and is published (production = v3-fast, previous = v2-structured). "
+            "The degradation on long/noisy traffic (eval_v2) and the rollback are "
+            "the still-constructed parts — the new config's eval_v2 run and the "
+            "T6 rollback are not yet executed as a live demo. The real, executable "
+            "evidence is the machinery: the healthy reference (T1'), the drift "
+            "replay (T3), the incident detection (T4), the target validation (T5), "
+            "and the blocked run (T7, v3-fast on eval_v2)."
         ),
         "fake_client": (
             "FakeClient is used only in tests/CI smoke. All reported quality "
             "numbers come from real Ollama inference; their metadata is stored in "
             "artifacts/reference/ and MLflow."
         ),
-        "vram_unmeasured": (
-            "VRAM peak and GPU-seconds are reported as not-measured in "
-            "docs/resources.md: the reference runs were scored on a CPU-only "
-            "container without the NVIDIA toolkit, so the vram_peak_gb metric is "
-            "null. Latency is measured end-to-end (includes Ollama scheduling)."
+        "vram_reported": (
+            "VRAM peak is reported from the reference run (vram_peak_gb = 9.363 "
+            "GB, the loaded model footprint read from Ollama /api/ps size_vram on "
+            "the RTX 3090); see docs/resources.md and docs/provenance.md. "
+            "GPU-seconds are not measured. Some container runs (no NVIDIA "
+            "toolkit) have vram_peak_gb = null. Latency is measured end-to-end "
+            "(includes Ollama scheduling)."
         ),
     }
 

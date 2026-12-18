@@ -132,7 +132,7 @@ export ALLOW_LIVE_LLM=1 OLLAMA_BASE_URL=http://localhost:11434
 ### Run the test suite (CPU-only)
 
 ```bash
-make test          # 219 tests, all mocked (FakeClient)
+make test          # 263 tests, all mocked (FakeClient)
 ```
 
 ### MLflow
@@ -194,7 +194,7 @@ Response:
 ```json
 {
   "request_id": "req_...",
-  "release": {"release_id": "v2-structured", "model_version": "3",
+  "release": {"release_id": "v3-fast", "model_version": "4",
                "prompt_version": "v2", "schema_version": "v2"},
   "doc_type": "invoice",
   "department": "accounting",
@@ -209,7 +209,7 @@ Response:
 
 ```bash
 curl -s http://127.0.0.1:8000/version
-# {"release_id": "v2-structured", "model_version": "3", "run_key": "59c092a4f9d3",
+# {"release_id": "v3-fast", "model_version": "4", "run_key": "d417b33f2d1a",
 #  "model_name": "qwen2.5:14b", "model_digest": "7cdf5a...", "llm_backend": "ollama", ...}
 ```
 
@@ -281,17 +281,28 @@ returns 502/503, run this ladder in order and stop at the first failing rung
   treat them as indicative, not statistically robust. The drift/eval_v2 sets (40 / 26
   records) are scenario sets for the monitoring and blocked-run demos, not a larger
   holdout.
-- **Constructed scenario.** The §14.3 "v3-fast passes the gate then degrades" story is
-  **constructed**. The real `v3-fast` (baseline pipeline, `num_predict 160`) **FAILS**
-  the release gate — it is a demonstration config, not a real release. The "v3 published
-  then degraded then rolled back" arc (T2, T6) is the narrative; the real, executable
-  evidence is the machinery: the healthy reference (T1′), the drift replay (T3), the
-  incident detection (T4), the target validation (T5), and the **blocked run** (T7).
+- **`v1-baseline` is a strawman seed.** `v1-baseline` (routing_macro_f1 **0.2252**,
+  first_pass **0.4**) is a deliberately minimal 2-line prompt with **no department
+  definitions**; it predicts `unknown` on 14/20 records. It exists only as the
+  bootstrap seed (release #1 via `publish --bootstrap`) to prove the gate **rejects**
+  a weak model — it is not a fair "weak-but-real" baseline. `v2-structured` is the
+  real baseline for comparison.
+- **Constructed scenario (partly real now).** The §14.3 "v3-fast passes the gate then
+  degrades" story is **partly real**: after the A2 redesign, `v3-fast` (head-only
+  truncation, small `max_input_chars`, `repair 0`) **passes** the release gate on
+  `eval_v1` (H10) and is published (production = v3-fast, previous = v2-structured).
+  The **degradation on long/noisy traffic** and the **rollback** to v2-structured are
+  the still-constructed parts (the new config's `drift_v1` run and the T6 rollback are
+  not yet executed as a live demo). The real, executable evidence is the machinery: the
+  healthy reference (T1′), the drift replay (T3), the incident detection (T4), the
+  target validation (T5), and the **blocked run** (T7).
 - **FakeClient** is used only in tests/CI smoke. All reported quality numbers come from
   real Ollama inference; their metadata is stored in `artifacts/reference/` and MLflow.
-- **VRAM unmeasured.** VRAM peak and GPU-seconds are reported as not-measured in
-  `docs/resources.md`: the reference runs were scored on a CPU-only container without
-  the NVIDIA toolkit, so `vram_peak_gb` is null. Latency is measured end-to-end
+- **VRAM reported.** VRAM peak is reported from the reference run
+  (`vram_peak_gb` = 9.363 GB, the loaded model footprint read from Ollama
+  `/api/ps` `size_vram` on the RTX 3090); see `docs/resources.md` and
+  `docs/provenance.md`. GPU-seconds are not measured. Some container runs (no
+  NVIDIA toolkit) have `vram_peak_gb` = null. Latency is measured end-to-end
   (includes Ollama scheduling).
 - **`eval_v1` may be too easy (saturation).** v2 is at or near 1.0 on routing
   (1.0), doc_type (1.0), schema validity (1.0), injection resistance (1.0), and

@@ -35,7 +35,7 @@
 
 ## 4. Quality (from the committed reference metrics)
 
-### v2-structured @ eval_v1 (the production release)
+### v2-structured @ eval_v1 (the reference release; previous production)
 
 | Metric | Value |
 |---|---|
@@ -71,7 +71,7 @@
 |---|---|---|
 | v2-structured @ eval_v1 | **passed** | 10/10 checks |
 | v1-baseline @ eval_v1 | **failed** | 7 checks; also fails `baseline_floor`. Became release #1 only via `publish --bootstrap` (bypasses the gate). |
-| v3-fast @ eval_v2 | **failed** | The blocked run (T7). `v3-fast` is a deliberately-weak demo config. |
+| v3-fast @ eval_v2 | **failed** | The blocked run (T7). `v3-fast` is a truncation-regression config (head-only truncation, small `max_input_chars`, `repair 0`); it PASSES `eval_v1` (H10) but FAILS `eval_v2` (long/noisy). |
 
 > **Honest note:** PLAN §15 says v1 "passes `baseline_floor`"; the real data does not
 > support that (routing 0.2252 < 0.50 floor). We assert the true outcome (failed).
@@ -80,9 +80,9 @@
 
 | Field | Value |
 |---|---|
-| **Current release** | `v2-structured` |
-| **Model version** | 3 |
-| **Run key** | `59c092a4f9d3` |
+| **Current release** | `v3-fast` |
+| **Model version** | 4 |
+| **Run key** | `d417b33f2d1a` |
 
 History (`releases/history.jsonl`):
 
@@ -91,6 +91,7 @@ History (`releases/history.jsonl`):
 | bootstrap | v1-baseline | 1 | bootstrap | 2026-12-16T13:00:00Z |
 | publish | v2-structured | 2 | passed | 2026-12-16T13:00:05Z |
 | publish | v2-structured | 3 | passed | 2026-12-17T07:44:51Z |
+| publish | v3-fast | 4 | passed | 2026-12-18T09:14:06Z |
 
 ## 7. Lineage (from the committed `lineage.json`)
 
@@ -134,16 +135,22 @@ Rolling window: **50 requests**. Thresholds (`configs/monitoring.yaml`):
 - **Small N.** The primary eval set (`eval_v1`) is **20 records**. Metrics are point
   estimates **without confidence intervals**; treat them as indicative, not
   statistically robust.
-- **Constructed scenario.** The §14.3 "v3-fast passes the gate then degrades" story is
-  **constructed**. The real `v3-fast` **FAILS** the release gate — it is a
-  demonstration config, not a real release. The "v3 published then degraded then rolled
-  back" arc (T2, T6) is the narrative; the real, executable evidence is the machinery
+- **Constructed scenario (partly real now).** The §14.3 "v3-fast passes the gate then
+  degrades" story is **partly real**: after the A2 redesign, `v3-fast` (head-only
+  truncation, small `max_input_chars`, `repair 0`) **PASSES** the release gate on
+  `eval_v1` (H10) and is published (production = v3-fast, previous = v2-structured).
+  The **degradation on long/noisy traffic** (`eval_v2`) and the **rollback** are the
+  still-constructed parts (the new config's `eval_v2` run and the T6 rollback are not
+  yet executed as a live demo). The real, executable evidence is the machinery
   (T1′ healthy ref, T3 drift replay, T4 incident, T5 target validation, **T7 blocked
   run**).
 - **FakeClient** is used only in tests/CI smoke. All reported quality numbers come from
   real Ollama inference.
-- **VRAM unmeasured.** `vram_peak_gb` is null in the reference runs (CPU-only
-  container, no NVIDIA toolkit). Latency is measured end-to-end.
+- **VRAM reported.** `vram_peak_gb` = 9.363 GB in the reference run (the loaded model
+  footprint read from Ollama `/api/ps` `size_vram` on the RTX 3090); see
+  `docs/resources.md` and `docs/provenance.md`. GPU-seconds are not measured. Some
+  container runs (no NVIDIA toolkit) have `vram_peak_gb` = null. Latency is measured
+  end-to-end.
 
 ## 11. Links to every artifact
 

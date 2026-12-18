@@ -85,11 +85,12 @@ make facts                    # regenerate artifacts/passport_facts.json
 - **`v3-fast`** is a **constructed** degradation scenario (labeled as such, per
   PLAN.md §14.3). After the A2 redesign it is a plausible latency/VRAM
   "optimization" (head-only truncation, small `max_input_chars`, `repair 0`) that
-  **passes** the gate on the short/clean `eval_v1` holdout, is **published**, then
-  **degrades** on the long/noisy `drift_v1` traffic and is **rolled back**. It is a
-  deliberate truncation regression, not a real production release. The blocked run
-  (T7) is `v3-fast` on `eval_v2` (long docs), where it **fails** the gate — that is
-  the separate "publish is refused" evidence.
+  **passes** the gate on the short/clean `eval_v1` holdout (H10) and is the
+  **current production release**; the **degradation** on the long/noisy `drift_v1`
+  traffic and the **rollback** to `v2-structured` are the still-constructed parts
+  (not yet executed as a live demo). It is a deliberate truncation regression.
+  The blocked run (T7) is `v3-fast` on `eval_v2` (long docs), where it **fails**
+  the gate — that is the separate "publish is refused" evidence.
 - **VRAM peak** is now read from Ollama `/api/ps → size_vram` (A1) and reported in
   `metrics.json` as `vram_peak_gb` + `vram_source`. It is **not** a gate check
   (author decision: the gate stays as-is; the metric is informational). See
