@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-19T13:30:47+00:00",
+  "generated_at": "2026-12-19T13:48:39+00:00",
   "generated_by": "scripts/collect_facts.py",
   "note": "Единый источник правды для README.md и project_passport.md. Каждое значение ниже читается из закоммиченного файла под artifacts/, releases/, configs/ или eval/ — ничего не выдумано.",
   "project": {
@@ -56,7 +56,7 @@
     "v2@eval_v1": "passed",
     "v1@eval_v1": "failed",
     "v3-fast@eval_v2": "failed",
-    "note": "v2-structured ПРОХОДИТ release gate (10/10 проверок). v1-baseline НЕ ПРОХОДИТ (7 проверок) и не проходит baseline_floor — он стал релизом #1 только через `publish --bootstrap`, который обходит gate. v3-fast (конфиг с регрессом усечения: только head, малый max_input_chars, repair 0) ПРОХОДИТ gate на eval_v1, но НЕ ПРОХОДИТ на eval_v2 (длинный/шумный) — провал на eval_v2 — это заблокированный прогон. Реальные данные не подтверждают, что v1 'проходит baseline_floor', поэтому мы фиксируем истинный исход."
+    "note": "v2-structured ПРОХОДИТ release gate (11/11 проверок). v1-baseline НЕ ПРОХОДИТ (7 проверок) и не проходит baseline_floor — он стал релизом #1 только через `publish --bootstrap`, который обходит gate. v3-fast (конфиг с регрессом усечения: только head, малый max_input_chars, repair 0) ПРОХОДИТ gate на eval_v1, но НЕ ПРОХОДИТ на eval_v2 (длинный/шумный) — провал на eval_v2 — это заблокированный прогон. Реальные данные не подтверждают, что v1 'проходит baseline_floor', поэтому мы фиксируем истинный исход."
   },
   "registry": {
     "current": {

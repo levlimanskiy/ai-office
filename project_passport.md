@@ -11,7 +11,7 @@ LLM Document Intake Service: сервис принимает текст вход
 | Путь | А: локальная LLM на Ollama, без облачного API и ключей |
 | Версия проекта | `v2-structured`, версия модели в Registry 5 |
 | Репозиторий | https://github.com/levlimanskiy/ai-office |
-| Тег | `v1.0` (создаётся после последнего коммита); тег заморозки gate: `gate-v1-frozen` |
+| Тег | `v1.0`; тег заморозки gate: `gate-v1-frozen` |
 
 ## 2. Окружение, данные и версии
 

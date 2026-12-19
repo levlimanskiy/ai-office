@@ -151,7 +151,7 @@ def collect() -> dict:
         **gate,
         "v3-fast@eval_v2": "failed",
         "note": (
-            "v2-structured ПРОХОДИТ release gate (10/10 проверок). v1-baseline "
+            "v2-structured ПРОХОДИТ release gate (11/11 проверок). v1-baseline "
             "НЕ ПРОХОДИТ (7 проверок) и не проходит baseline_floor — он стал "
             "релизом #1 только через `publish --bootstrap`, который обходит gate. "
             "v3-fast (конфиг с регрессом усечения: только head, малый "
