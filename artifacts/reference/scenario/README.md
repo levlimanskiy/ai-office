@@ -6,9 +6,8 @@
 файлы здесь — копии с сохранёнными значениями данных (значения сигналов и метрик
 не изменены), так что сценарий верифицируем из репозитория.
 
-**Конечное состояние (2026-12-18):** `v2-structured` (mv3) — production; `v3-fast`
-(mv4) — previous, помечен `rolled_back` в MLflow. См. `releases/current.json`
-и `releases/history.jsonl`.
+**Конечное состояние (2026-12-18):** `v2-structured` (mv5) — production; `v2-structured`
+(mv3) — previous. См. `releases/current.json` и `releases/history.jsonl`.
 
 ## monitoring/
 
@@ -42,13 +41,13 @@
 
 | Файл | Прогон | Дата (UTC) | Примечания |
 |---|---|---|---|
-| `01_dependencies.txt` | Airflow-демо (12-17) | 2026-12-17 10:56 | структура DAG |
-| `02_success_states.txt` + `.sha256` | Airflow-демо (12-17) | 2026-12-17 10:57 | успешный прогон (v2 проходит gate → опубликован) |
-| `03_blocked_states.txt` + `.sha256` | Airflow-демо (12-17) | 2026-12-17 10:57 | **заблокированный прогон (12-17 07:57, до редизайна)** — `validate` падает → `publish` `upstream_failed` |
-| `04_rerun_states.txt` + `.sha256` | Airflow-демо (12-17) | 2026-12-17 10:57 | повторный прогон (идемпотентный no-op) |
+| `01_dependencies.txt` | Airflow-демо (12-18) | 2026-12-18 | структура DAG |
+| `02_success_states.txt` + `.sha256` | Airflow-демо (12-18) | 2026-12-18 12:39 | успешный прогон (v2 проходит gate → опубликован) |
+| `03_blocked_states.txt` + `.sha256` | Airflow-демо (12-18) | 2026-12-18 12:40 | **заблокированный прогон (12-18 12:40)** — `validate` падает → `publish` `upstream_failed` |
+| `04_rerun_states.txt` + `.sha256` | Airflow-демо (12-18) | 2026-12-18 12:41 | повторный прогон (идемпотентный no-op) |
 
-> Закоммиченные Airflow-доказательства — прогон **12-17** (до редизайна v3-fast).
-> Заблокированный прогон **12-18** (v3-fast на `eval_v2`) зафиксирован через прямые
-> команды `pipeline.evaluate`/`pipeline.validate` в `gate/` выше, а не через Airflow
-> DAG-прогон. Повторный запуск Airflow-демо против текущего состояния — ручной шаг
-> (см. таргеты `airflow-*` в Makefile).
+> Закоммиченные Airflow-доказательства — прогон **12-18** (12:39–12:41): успешный
+> прогон (`02_success`), заблокированный прогон (`03_blocked`: `validate` → `failed`,
+> `publish` → `upstream_failed`) и повторный прогон (`04_rerun`, идемпотентный no-op).
+> Повторный запуск Airflow-демо против текущего состояния — ручной шаг (см. таргеты
+> `airflow-*` в Makefile).

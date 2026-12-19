@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-19T07:01:54+00:00",
+  "generated_at": "2026-12-19T13:30:47+00:00",
   "generated_by": "scripts/collect_facts.py",
   "note": "Единый источник правды для README.md и project_passport.md. Каждое значение ниже читается из закоммиченного файла под artifacts/, releases/, configs/ или eval/ — ничего не выдумано.",
   "project": {
@@ -212,6 +212,6 @@
     "small_n": "Основной eval-набор (eval_v1) — 20 записей (8 нормальных, 2 шумных OCR, 10 рукописных). Метрики — точечные оценки без доверительных интервалов; относите их как ориентировочные, а не статистически надёжные. Наборы drift/eval_v2 (40 / 26 записей) — сценарные наборы для демо мониторинга и заблокированного прогона, а не больший holdout.",
     "constructed_scenario": "Сценарий «v3-fast проходит gate, а затем деградирует» реален и был выполнен live (2026-12-18): после переработки v3-fast (только head, малый max_input_chars, repair 0) прошёл release gate на eval_v1 и был опубликован как production. Затем он подвергся длинному/шумному drift-трафику, сигналы мониторинга поднялись, и был выполнен откат на v2-structured. v2-structured (mv5) — текущий production-релиз; v3-fast (mv4) — предыдущий релиз (помечен rolled_back). Восстановление маргинальное (оба остаются критичными по PSI-сигналам — свойства трафика). Закоммиченные доказательства под artifacts/reference/scenario/ (срезы incident/recovered, целевая валидация и заблокированный gate-отчёт).",
     "fake_client": "FakeClient используется только в тестах/CI smoke. Все отчитанные числа качества приходят из реального Ollama-инференса; их метаданные хранятся в artifacts/reference/ и MLflow.",
-    "vram_reported": "Финальный код читает footprint загруженной модели из Ollama /api/ps size_vram, с фолбэком на nvidia-smi; vram_source фиксирует, какой путь дал число. Reference-прогон (v2@eval_v1) отчитывает vram_peak_gb = 9.363 GB с vram_source = null — это более ранний bare-metal прогон (измерен до изменения на /api/ps), а не чтение /api/ps. Прогон v3-fast отчитывает 8.482 GB с vram_source = ollama_api_ps (финальный код-путь). Контейнерные прогоны (без NVIDIA toolkit) имеют vram_peak_gb = null. GPU-секунды не измеряются; латентность измеряется end-to-end (включая Ollama scheduling). См. docs/resources.md и docs/provenance.md."
+    "vram_reported": "Финальный код читает footprint загруженной модели из Ollama /api/ps size_vram, с фолбэком на nvidia-smi; vram_source фиксирует, какой путь дал число. Reference-прогон (v2@eval_v1) отчитывает vram_peak_gb = 9.363 GB с vram_source = null — это более ранний bare-metal прогон (измерен до изменения на /api/ps), а не чтение /api/ps. Прогон v3-fast отчитывает 8.482 GB с vram_source = ollama_api_ps (финальный код-путь). Контейнерные прогоны (без NVIDIA toolkit) имеют vram_peak_gb = null. GPU-секунды не измеряются; латентность измеряется end-to-end (включая Ollama scheduling). См. docs/resources.md."
   }
 }

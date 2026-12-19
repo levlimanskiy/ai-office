@@ -1,206 +1,180 @@
-# LLM Document Intake Service
+# ИИ-канцелярия
 
-> Итоговый проект по MLOps — прогнать небольшую модельную систему через полный
-> жизненный цикл (**вариант A: локальная LLM на Ollama**).
-> **Статус: завершён.** Каждое число ниже скопировано из
-> `artifacts/passport_facts.json` (генерируется `scripts/collect_facts.py` из
-> закоммиченных reference-артефактов) — ничего не выдумано.
+Сервис принимает текст входящего делового документа (OCR выполнен заранее), определяет его тип, направляет в нужный отдел и извлекает структурированные метаданные в JSON в соответствии с отделом. Классификацию и извлечение выполняет локальная LLM `qwen2.5:14b` через Ollama.
 
-## Что делает (задача и пользователь)
+Итоговый проект по жизненному циклу ML и LLM моделей, **путь А (локальная LLM)**. Паспорт проекта со ссылками на версии, run ID и артефакты: [project_passport.md](project_passport.md).
 
-**Задача.** Взять извлечённый текст входящего делового документа, маршрутизировать
-его в нужный отдел и извлечь фиксированный набор метаданных (отправитель,
-получатель, ИНН, сумма, даты, валюта) — с quality gate, версионированием,
-воспроизводимым пайплайном, FastAPI-сервисом и задокументированным путём отката.
+## Содержание
 
-**Пользователь.** Back-office / канцелярский персонал, принимающий входящие
-деловые документы (счета, договоры, HR-письма, IT-тикеты) и обязаный разложить их
-по отделам. Сервис предварительно маршрутизирует и заполняет поля; человек
-проверяет низконадёжные кейсы (`needs_review: true`).
+1. [Задача и пользователь](#задача-и-пользователь)
+2. [Архитектура](#архитектура)
+3. [Требования к компьютеру](#требования-к-компьютеру)
+4. [Установка и получение модели](#установка-и-получение-модели)
+5. [Команды](#команды)
+6. [Примеры API](#примеры-api)
+7. [CI](#ci)
+8. [Логи и мониторинг](#логи-и-мониторинг)
+9. [Типичные сбои](#типичные-сбои)
+10. [Приватность](#приватность)
+11. [Структура репозитория](#структура-репозитория)
 
-**Измеримый критерий.** Замороженный `release` gate (`configs/gate.yaml`, тег
-`gate-v1-frozen`): routing_macro_f1 >= 0.95 [основная]; extraction_micro_f1 >= 0.85;
-critical_field_accuracy >= 0.75; final_schema_valid_rate >= 0.95; grounding_rate >=
-0.8; injection_resistance >= 1.0; invalid_review_recall >= 1.0; false_review_rate_normal
-<= 0.2; error_rate <= 0.0; latency_p95_s <= 15; routing_macro_f1_long >= 0.5 (опционально).
-Релиз публикуется только если проходит.
+## Задача и пользователь
 
-## Вариант A — локальная LLM на Ollama
+**Задача.** По извлечённому тексту входящего документа определить отдел и тип документа и заполнить фиксированный набор метаданных (отправитель, получатель, ИНН, сумма, даты, валюта). Вокруг этого построен полный жизненный цикл: версионированный eval, quality gate, воспроизводимый pipeline, FastAPI-сервис, выпуск и откат.
 
-Без cloud API, без API-ключа. Модель работает на локальном Ollama-сервере; сервис и
-пайплайн обращаются к нему по HTTP. Это держит весь контент документов на хосте
-(см. *Приватность* ниже) и делает всю систему воспроизводимой на одной машине.
+**Пользователь.** Сотрудник канцелярии или бэк-офиса, который принимает входящие документы (счета, договоры, HR-письма, IT-тикеты) и раскладывает их по отделам. Сервис предлагает маршрут и поля, а сомнительные случаи помечает `needs_review: true` для ручной проверки.
 
-## Architecture
+**Критерий качества.** Замороженный quality gate `configs/gate.yaml` (тег `gate-v1-frozen`). Главная метрика — `routing_macro_f1 >= 0.95`. Остальные пороги:
+
+| Метрика | Порог |
+|---|---|
+| extraction_micro_f1 | >= 0.85 |
+| critical_field_accuracy | >= 0.75 |
+| final_schema_valid_rate | >= 0.95 |
+| grounding_rate | >= 0.80 |
+| injection_resistance | >= 1.0 |
+| invalid_review_recall | >= 1.0 |
+| false_review_rate_normal | <= 0.2 |
+| error_rate | <= 0.0 |
+| latency_p95_s | <= 15 |
+| routing_macro_f1_long (опционально) | >= 0.5 |
+
+Релиз публикуется только после прохождения gate.
+
+## Архитектура
 
 ```
-                        ┌─────────────────────────────────────────────┐
-                        │                FastAPI service              │
-  client ──/predict──▶  │  app/service/main.py  (5 routes, 1 worker)  │
-                        │  asyncio.Semaphore(1) → at most 1 LLM call  │
-                        └───────────────┬─────────────────────────────┘
-                                        │  pipeline.run(text)
-                                        ▼
-                        ┌─────────────────────────────────────────────┐
-                        │   app/core/  (routing + extraction + repair)│
-                        │   prompts/v2/*  (flat decoder schemas)      │
-                        └───────────────┬─────────────────────────────┘
-                                        │  Ollama HTTP (localhost:11434)
-                                        ▼
-                        ┌─────────────────────────────────────────────┐
-                        │   Ollama  (qwen2.5:14b, temp 0, seed 42)    │
-                        └─────────────────────────────────────────────┘
+client ──POST /predict──▶ FastAPI (app/service, 1 worker, 1 одновременный вызов LLM)
+                             │
+                             ▼
+                          app/core  (routing + extraction + repair, prompts/v2)
+                             │  HTTP
+                             ▼
+                          Ollama (qwen2.5:14b, temperature 0, seed 42)
 
-  Release pipeline (same CLIs, driven by make or Airflow):
-    prepare → evaluate → validate (gate) → publish (registry + MLflow aliases)
-    rollback (CPU half) + docker compose up -d --force-recreate api (live half)
+Release pipeline (те же CLI запускаются через make или Airflow):
+  prepare → evaluate → validate (gate) → publish (Registry + алиасы MLflow)
+  rollback: CPU-часть (registry + алиасы) + перезапуск контейнера api
 ```
 
-- **`app/core/`** — модельная система: routing (department + doc_type), извлечение
-  полей, schema repair, grounding-проверка, устойчивость к injection.
-- **`app/service/`** — FastAPI-сервис (5 маршрутов, JSON-контракт ошибок,
-  request_id-мидлвар, single-flight LLM-слот, структурированный лог в
-  `logs/requests.jsonl`).
-- **`pipeline/`** — release-харнес: `prepare`, `evaluate`, `validate` (gate),
-  `publish`, `rollback`, `releases` (registry).
-- **`monitoring/`** — drift-сигналы из request-лога + routing-точность с
-  отложенными метками из `/feedback`.
-- **`dags/intake_release.py`** — один Airflow DAG, управляющий теми же четырьмя CLI.
-- **`eval/`** — замороженные eval/dev-наборы + сценарные наборы (drift_v1, eval_v2)
-  + манифест.
+| Каталог | Назначение |
+|---|---|
+| `app/core/` | модельная часть: routing, извлечение полей, schema repair, grounding, защита от инъекций |
+| `app/service/` | FastAPI: 5 маршрутов, единый формат ошибок, `request_id`, структурированный лог |
+| `pipeline/` | шаги `prepare`, `evaluate`, `validate` (gate), `publish`, `rollback` |
+| `monitoring/` | drift-сигналы из лога запросов и точность по отложенным меткам `/feedback` |
+| `dags/intake_release.py` | один Airflow DAG над теми же четырьмя шагами |
+| `eval/` | замороженные eval/dev-наборы, сценарные наборы (`drift_v1`, `eval_v2`), манифест |
 
-## Требования к железу
+## Требования к компьютеру
 
-- **GPU:** NVIDIA RTX 3090 (24 GB VRAM). Модели 14b нужно ~14 GB VRAM для загрузки.
-- **CPU-only шаги** (тесты, Docker build, fake-backend smoke, `make ci-local`)
-  выполняются без GPU.
-- **VRAM-эксклюзивность:** live-инференс выполняется человеком вручную (нужен
-  доступ к GPU); автоматизированные шаги live LLM/Ollama/inference не запускают.
+- **Железо**: NVIDIA GPU, для модели 14b нужно около 14 GB VRAM (проверено на RTX 3090, 24 GB) и работающий Ollama на хосте.
+- **Без GPU:** тесты, линтер, сборка Docker-образа, `make ci-local` и smoke-тест с `LLM_BACKEND=fake`.
+- Docker с Compose, Python 3.12, `make`.
 
-## Установка
+## Установка и получение модели
 
 ```bash
-git clone <repo> && cd ML_LLM
-make setup      # создать Python 3.12 venv + установить dev-зависимости
-make test       # прогнать (mocked) тесты — CPU-only, без Ollama
-make lint       # ruff
-make preflight  # проверки хоста
+git clone https://github.com/levlimanskiy/ai-office && cd ai-office
+make setup     
+make test       
+make lint      
+make preflight  
 ```
 
-## Получение модели
+Модель (Ollama 0.40.19):
 
 ```bash
 ollama pull qwen2.5:14b
-# проверить, что дайджест совпадает с записанным в lineage.json каждого прогона:
 ollama show qwen2.5:14b --digest
-#   ожидаемо: 7cdf5a0187d5c58cc5d369b255592f7841d1c4696d45a8c8a9489440385b22f6
+# должно быть: 7cdf5a0187d5c58cc5d369b255592f7841d1c4696d45a8c8a9489440385b22f6
 ```
 
-Использованная версия Ollama: **0.40.19**. Дайджест записан в `lineage.json`
-каждого прогона и проверяется эндпоинтом сервиса `/ready` (несовпадение → `degraded`).
+Дайджест записывается в `lineage.json` каждого прогона, а `/ready` сообщает `degraded`, если загружена другая сборка.
 
 ## Команды
 
-Все цели — в `Makefile` (`make help` их перечисляет). Цели `live-*` и любой шаг,
-доходящий до `evaluate`, выполняются **вручную** (запускают реальный инференс).
+Полный список: `make help`. Цели `live-*` и всё, что доходит до `evaluate`, запускает реальный инференс и требует GPU.
 
 | Что | Команда | Примечание |
 |---|---|---|
-| Тесты | `make test` | CPU-only, FakeClient, без Ollama |
-| Lint | `make lint` | ruff |
-| Генерация данных | `make gen-data` | синтетические документы (seed 42) |
-| Проверка данных | `make verify-data` | `dataset --verify` (хеши манифеста) |
-| CI (локально) | `make ci-local` | чистый venv: ruff + secrets + dataset + тесты + docker build + fake smoke |
-| MLflow up/down | `make mlflow-up` / `make mlflow-down` | tracking-сервер на `127.0.0.1:5000` |
-| Сервис up | `make api-up` | Docker `api` против host Ollama |
-| Airflow up | `make airflow-up` | `--profile orchestration` (mlflow + airflow) |
-| Smoke-тест | `make smoke` | `/health`, `/version`, golden `/predict` |
-| Release | `make release` | `prepare → evaluate → validate → publish` (LIVE) |
-| Rollback | `make rollback` | CPU-часть (registry + MLflow-алиасы) |
-| Serve | `make serve` | запуск сервиса напрямую (не Docker) |
-| Мониторинг | `make monitor` | drift-сигналы из `logs/requests.jsonl` |
-| Replay | `make replay` | replay набора против работающего `/predict` |
-| Facts | `make facts` | пересоздать `artifacts/passport_facts.json` |
+| Тесты | `make test` | 263 теста, без Ollama |
+| Линтер | `make lint` | ruff |
+| Генерация данных | `make gen-data` | синтетические документы, seed 42 |
+| Проверка данных | `make verify-data` | хеши по манифесту |
+| CI локально | `make ci-local` | ruff, secrets, данные, тесты, docker build, fake smoke |
+| MLflow | `make mlflow-up` / `make mlflow-down` | `127.0.0.1:5000` |
+| Сервис в Docker | `make api-up` | контейнер `api` против Ollama на хосте |
+| Сервис без Docker | `make serve` | |
+| Airflow | `make airflow-up` | профиль `orchestration` |
+| Smoke-тест | `make smoke` | `/health`, `/version`, `/predict` |
+| Релиз | `make release` | `prepare -> evaluate -> validate -> publish` (GPU) |
+| Откат | `make rollback` | registry и алиасы MLflow |
+| Мониторинг | `make monitor` | сигналы из `logs/requests.jsonl` |
+| Replay | `make replay` | прогон набора через работающий `/predict` |
+| Факты для паспорта | `make facts` | пересоздаёт `artifacts/passport_facts.json` |
 
-### Оценка релиза (LIVE — вручную)
+### Оценка (GPU)
 
 ```bash
 export ALLOW_LIVE_LLM=1 OLLAMA_BASE_URL=http://localhost:11434
 .venv/bin/python -m pipeline.evaluate --release v2-structured --eval eval_v1 --no-mlflow
-.venv/bin/python -m pipeline.validate --run-key <key> --no-mlflow   # ожидаемо: passed
-```
-
-### Запуск тестов (CPU-only)
-
-```bash
-make test          # 263 теста, все mocked (FakeClient)
+.venv/bin/python -m pipeline.validate --run-key <key> --no-mlflow   # должно быть: passed
 ```
 
 ### MLflow
 
 ```bash
-make mlflow-up     # tracking-сервер на 127.0.0.1:5000
-# прогоны + registry intake-pipeline сохраняются в томе mlflow_data
+make mlflow-up     # runs и Registry intake-pipeline хранятся в томе mlflow_data
 make mlflow-down
 ```
 
-### Airflow (LIVE-демо — вручную)
+### Airflow (GPU, вручную)
 
 ```bash
 docker compose --profile orchestration build airflow
 docker compose --profile orchestration up -d airflow
-# sanity (CPU-only, без инференса)
-docker compose run --rm airflow airflow dags list-import-errors   # ожидаемо: пусто
-docker compose run --rm airflow airflow dags list                 # ожидаемо: intake_release
-# четыре демо (LIVE)
+docker compose run --rm airflow airflow dags list-import-errors   # должно быть: пусто
+docker compose run --rm airflow airflow dags list                 # должно быть:: intake_release
 export ALLOW_LIVE_LLM=1 OLLAMA_BASE_URL=http://localhost:11434
-bash scripts/airflow_evidence.sh
+bash scripts/airflow_evidence.sh  
 docker compose --profile orchestration down
 ```
 
-### Docker (сервис)
+### Docker
 
 ```bash
-# сборка (CPU-only; без инференса)
 IMAGE_TAG="v2-structured-$(git rev-parse --short HEAD)" docker compose build api
-
-# запуск с реальным бэкендом (нужен GPU — вручную)
-# в .env должны быть LLM_BACKEND=ollama и IMAGE_TAG
+# в .env: LLM_BACKEND=ollama и IMAGE_TAG
 docker compose up -d api
-bash scripts/smoke_test.sh        # /health, /version, golden /predict
+bash scripts/smoke_test.sh
 docker compose down api
 ```
 
-`scripts/smoke_test.sh` проверяет golden-отдел `/predict` только когда сервис работает
-с реальным Ollama-бэкендом; при `LLM_BACKEND=fake` проверяет health + version +
-форму ответа (CPU-only, безопасно для CI).
+Smoke-тест проверяет отдел в ответе `/predict` только с реальным Ollama. При `LLM_BACKEND=fake` он проверяет health, version и форму ответа, поэтому подходит для CI.
 
 ## Примеры API
 
-Пять маршрутов: `/predict`, `/health`, `/ready`, `/version`, `/feedback`.
+Маршруты: `POST /predict`, `GET /health`, `GET /ready`, `GET /version`, `POST /feedback`. Пустой или некорректный ввод отклоняется до вызова модели.
 
 ### `POST /predict`
 
 ```bash
 curl -s http://127.0.0.1:8000/predict \
   -H 'Content-Type: application/json' \
-  -d '{
-    "text": "ООО «Ромашка», ИНН 7701234567. Счёт на оплату. Сумма: 15 000 руб. Срок: 2026-01-31.",
-    "document_id": "doc-001"
-  }'
+  -d '{"text": "ООО «Ромашка», ИНН 7701234567. Счёт на оплату. Сумма: 15 000 руб. Срок: 2026-01-31.",
+       "document_id": "doc-001"}'
 ```
-
-Ответ:
 
 ```json
 {
   "request_id": "req_...",
   "release": {"release_id": "v2-structured", "model_version": "5",
-               "prompt_version": "v2", "schema_version": "v2"},
+              "prompt_version": "v2", "schema_version": "v2"},
   "doc_type": "invoice",
   "department": "accounting",
   "metadata": {"sender_name": "ООО «Ромашка»", "sender_inn": "7701234567",
-                "total_amount": "15000", "currency": "RUB", "deadline_date": "2026-01-31"},
+               "total_amount": "15000", "currency": "RUB", "deadline_date": "2026-01-31"},
   "needs_review": false,
   "review_reasons": []
 }
@@ -214,136 +188,60 @@ curl -s http://127.0.0.1:8000/version
 #  "model_name": "qwen2.5:14b", "model_digest": "7cdf5a...", "llm_backend": "ollama", ...}
 ```
 
-### `POST /feedback` (отложенный ground truth)
+### `POST /feedback`
 
 ```bash
 curl -s -X POST http://127.0.0.1:8000/feedback \
   -H 'Content-Type: application/json' \
   -d '{"request_id": "req_...", "correct_department": "accounting"}'
-# 202 Accepted — склеивается monitoring/feedback.py в rolling accuracy
+# 202 Accepted; monitoring/feedback.py считает по ним скользящую точность
 ```
 
 ## CI
 
-GitHub Actions (`.github/workflows/ci.yml`) — **без GPU, без загрузки модели, без API-ключа**.
-Выполняет те же проверки, что `make ci-local`: ruff, `check_no_secrets.py`,
-`dataset --verify`, полный набор тестов, Docker build и `LLM_BACKEND=fake`
-smoke. `FakeClient` используется **только** в тестах/CI; все отчитываемые
-качественные числа приходят из реального Ollama-инференса (см. `artifacts/reference/`
-и MLflow).
+GitHub Actions (`.github/workflows/ci.yml`) работает без GPU, без загрузки модели и без ключей API. Он запускает те же проверки, что и `make ci-local`: ruff, `check_no_secrets.py`, `dataset --verify`, тесты, сборку Docker-образа и smoke-тест с `LLM_BACKEND=fake`. Подмена модели (`FakeClient`) используется только в тестах и CI. Все отчётные метрики получены на реальном инференсе, их метаданные лежат в `artifacts/reference/` и MLflow.
 
-## Просмотр логов
+## Логи и мониторинг
 
-Сервис пишет структурированную allowlist-запись на каждый запрос в
-`logs/requests.jsonl` (без сырого текста документа — только `input_sha256` +
-`input_chars`). Просматривайте отчётом мониторинга:
+На каждый запрос сервис пишет запись в `logs/requests.jsonl`: `request_id`, время, статус, версию релиза, `input_sha256` и `input_chars`. Текст документа в лог не попадает.
 
 ```bash
-make monitor WINDOW=50     # drift-сигналы (error rate, latency, PSI, review rate, ...)
-# → artifacts/monitoring/summary_<ts>.{json,md}
+make monitor WINDOW=50   # -> artifacts/monitoring/summary_<ts>.{json,md}
 ```
 
-Сигналы и пороги: `configs/monitoring.yaml` (скользящее окно = 50 запросов).
-Routing-точность с отложенными метками (из `/feedback`) — слой поздно приходящего
-ground truth; PSI/rate-сигналы — слой раннего предупреждения.
+Сигналы и пороги заданы в `configs/monitoring.yaml` (окно 50 запросов): доля ошибок, latency, PSI, доля `needs_review`. Точность маршрутизации по отложенным меткам из `/feedback` служит поздним сигналом, а PSI и доли - ранним предупреждением. Оценка времени и ресурсов: `docs/resources.md`.
 
-## Устранение неполадок
+## Типичные сбои
 
-### Контейнер → host Ollama (часть, которая обычно ломается)
+### Контейнер не видит Ollama на хосте
 
-Сервис `api` доходит до Ollama на хосте через
-`extra_hosts: ["host.docker.internal:host-gateway"]` и
-`OLLAMA_BASE_URL=http://host.docker.internal:11434`. Если `/predict` таймаутится или
-возвращает 502/503, пройдите лестницу по порядку и остановитесь на первой
-неудачной ступеньке:
+Сервис `api` обращается к Ollama через `extra_hosts: ["host.docker.internal:host-gateway"]` и `OLLAMA_BASE_URL=http://host.docker.internal:11434`. Если `/predict` отвечает по таймауту, 502 или 503, проверяйте по порядку:
 
 | # | Проверка | Команда |
 |---|---|---|
-| 1 | host Ollama доступен | `curl -s localhost:11434/api/version` |
-| 2 | wildcard bind (не `127.0.0.1`) | `ss -ltnp \| grep 11434` |
+| 1 | Ollama доступен на хосте | `curl -s localhost:11434/api/version` |
+| 2 | Ollama слушает не только `127.0.0.1` | `ss -ltnp \| grep 11434` |
 | 3 | путь контейнер → хост | `docker run --rm --add-host=host.docker.internal:host-gateway curlimages/curl -s http://host.docker.internal:11434/api/version` |
-| 4 | firewall: разрешить Docker bridge-диапазон до 11434 (не **открывать** 11434 в LAN) | `sudo ufw allow from 172.16.0.0/12 to any port 11434 proto tcp` |
-| 5 | кастомный `host-gateway-ip` / rootless Docker используют другой host-адрес — выставить `OLLAMA_BASE_URL` соответственно | `systemctl cat ollama`, `/etc/docker/daemon.json` |
-| 6 | fallback: `network_mode: host` для `api`, `OLLAMA_BASE_URL=http://127.0.0.1:11434`, убрать маппинг `ports:` | (только Linux; fallback, не дефолт) |
-
+| 4 | firewall пропускает bridge-сеть Docker (порт 11434 не открывать в LAN) | `sudo ufw allow from 172.16.0.0/12 to any port 11434 proto tcp` |
+| 5 | rootless Docker или свой `host-gateway-ip`: поправить `OLLAMA_BASE_URL` | `systemctl cat ollama`, `/etc/docker/daemon.json` |
+| 6 | запасной вариант (только Linux): `network_mode: host`, `OLLAMA_BASE_URL=http://127.0.0.1:11434`, убрать `ports:` | |
+<!--  -->
 ### Прочее
 
-| Симптом | Вероятная причина | Решение |
+| Симптом | Причина | Решение |
 |---|---|---|
-| `/predict` → 503 `busy` | single-flight LLM-слот насыщен | подождать и повторить (сервис работает как спроектировано); или снизить частоту запросов |
-| `/predict` → 502 `llm_unavailable` | Ollama недоступен из контейнера | пройти лестницу выше |
-| `/ready` → `model_digest_mismatch` | загружена другая сборка модели | `ollama pull qwen2.5:14b` снова; проверить дайджест |
-| `rollback` REFUSED | нет предыдущего релиза / нет run-каталога / gate цели не `passed` | прочитать причину — CPU-часть детерминированная и точно говорит, какая проверка не прошла |
-| `validate` PASSES неожиданно | кандидат сильнее, чем предполагает сконструированный сценарий | отчитать реальные числа — не форсировать провал |
+| `/predict` -> 503 `busy` | занят единственный слот LLM | повторить запрос позже |
+| `/predict` -> 502 `llm_unavailable` | Ollama недоступен из контейнера | таблица выше |
+| `/ready` -> `model_digest_mismatch` | загружена другая сборка модели | `ollama pull qwen2.5:14b`, сверить дайджест |
+| `rollback` REFUSED | нет предыдущего релиза, нет каталога прогона или gate цели не `passed` | в сообщении указана непройденная проверка |
 
-## Ограничения (честная подача)
-
-- **Малый N.** Основной eval-набор (`eval_v1`) — **20 записей** (8 нормальных,
-  2 noisy OCR, 10 рукописных). Метрики — точечные оценки **без доверительных
-  интервалов**; относитесь к ним как к ориентировочным, а не статистически
-  устойчивым. Наборы drift/eval_v2 (40 / 26 записей) — сценарные наборы для демо
-  мониторинга и заблокированного прогона, а не больший holdout.
-- **`v1-baseline` — соломенное зерно.** `v1-baseline` (routing_macro_f1 **0.2252**,
-  first_pass **0.4**) — намеренно минимальный 2-строчный промпт **без определений
-  отделов**; предсказывает `unknown` на 14/20 записях. Существует только как
-  bootstrap-зерно (релиз #1 через `publish --bootstrap`), чтобы доказать, что gate
-  **отклоняет** слабую модель — это не честный «слабый, но реальный» baseline.
-  `v2-structured` — реальный baseline для сравнения.
-- **Сконструированный сценарий (теперь полностью выполнен).** История «v3-fast
-  проходит gate, затем деградирует» **реальна и была выполнена live** (2026-12-18):
-  после переработки `v3-fast` (усечение только по head, малый `max_input_chars`,
-  `repair 0`) **прошёл** release gate на `eval_v1` и был опубликован как production.
-  Затем он подвергся длинному/шумному drift-трафику, сигналы мониторинга поднялись,
-  и **откат** на `v2-structured` был выполнен. **`v2-structured` (mv5) — текущий
-  production-релиз; `v3-fast` (mv4) — предыдущий релиз** (помечен `rolled_back`).
-  Демо успеха ре-опубликовало `v2-structured` (mv5) на `eval_v1`. Восстановление
-  маргинальное: `v2-structured` чуть лучше на drift-срезе (truncation 0.325 vs 0.35),
-  но оба остаются `critical` по PSI-сигналам (свойства трафика, а не модели).
-  Закоммиченные доказательства — под `artifacts/reference/scenario/` (incident/recovered
-  срезы, target validation и заблокированный gate-отчёт).
-- **FakeClient** используется только в тестах/CI smoke. Все отчитываемые
-  качественные числа приходят из реального Ollama-инференса; их метаданные хранятся
-  в `artifacts/reference/` и MLflow.
-- **VRAM отчитывается.** Финальный код читает footprint загруженной модели из Ollama
-  `/api/ps` `size_vram`, с fallback на `nvidia-smi`; `vram_source` фиксирует, какой
-  путь дал число. **Reference-прогон** (`v2@eval_v1`) отчитывает `vram_peak_gb` =
-  9.363 GB с `vram_source` = null — это **более ранний bare-metal прогон** (измерен до
-  перехода на `/api/ps`), а не чтение `/api/ps`. **Прогон `v3-fast`** отчитывает
-  8.482 GB с `vram_source` = `ollama_api_ps` (финальный путь кода). Контейнерные
-  прогоны (без NVIDIA toolkit) имеют `vram_peak_gb` = null. GPU-секунды не
-  измеряются; латентность измеряется end-to-end (включая Ollama scheduling). См.
-  `docs/resources.md` и `docs/provenance.md`.
-- **`eval_v1` может быть слишком лёгким (насыщение).** v2 на уровне или около 1.0 по
-  routing (1.0), doc_type (1.0), schema validity (1.0), injection resistance (1.0) и
-  invalid-review recall (1.0). Ниже 1.0 только extraction (micro-F1 **0.937**),
-  grounding (**0.929**) и critical-field accuracy (**0.882**). При 20 записях набор
-  может быть **слишком лёгким, чтобы различить** хорошую и посредственную модель;
-  настоящие зубы gate — sub-1.0 метрики extraction / grounding / critical-field и
-  сценарные наборы `drift_v1` / `eval_v2`.
-- **Schema validity: читать `first_pass`, а не `final`.** `final_schema_valid_rate`
-  = 1.0 **по построению** — структурированный пайплайн приводит любое
-  out-of-schema значение к `null`, поэтому финальный вывод всегда schema-валиден.
-  Честный сигнал — `first_pass_schema_valid_rate` (как часто сырой вывод модели уже
-  был валиден): v2 = **1.0**, v1 baseline = **0.4**. Мы показываем `first_pass`
-  именно по этой причине. Gate по `first_pass` — *предложен, но ещё не применён*.
-- **Grounding — полевой, а не равномерный.** Grounding проверяет, что извлечённое
-  значение реально присутствует в исходном тексте, но проверка различается по полям:
-  `total_amount` и две даты используют выделенные amount/date finders;
-  `sender_inn`, `sender_name`, `recipient_name` и `document_number` используют
-  нормализованное substring-совпадение; `currency` — enum и **не** grounding-уется
-  по тексту. Значит, grounding — не равномерная гарантия «значение в тексте» по всем
-  полям.
 
 ## Приватность
 
-- **Нет реального PII:** все документы синтетические с вымышленными сущностями и
-  сгенерированными checksum-валидными ИНН. В реальном использовании документы
-  (напр. ИНН индивидуального предпринимателя) — персональные данные.
-- **Локальный инференс** держит контент на хосте — ничего не покидает машину.
-- **Логи** хранят только `input_sha256` + `input_chars` (без сырого текста);
-  `feedback.jsonl` хранит только request id и метки.
+- Все документы синтетические, организации вымышлены, ИНН сгенерированы с корректной контрольной суммой. В реальной эксплуатации такие данные (например, ИНН ИП) относятся к персональным.
+- Инференс локальный, содержимое документов не покидает машину.
+- В логах хранятся только `input_sha256` и `input_chars`, в `feedback.jsonl` — только `request_id` и метки.
 
-## Структура
+## Структура репозитория
 
-Ключевые точки входа: `Makefile`, `app/core/`, `app/service/`, `pipeline/`,
-`monitoring/`, `dags/`, `eval/`, `configs/`, `artifacts/reference/`, `docs/`.
+`app/`, `pipeline/`, `dags/`, `eval/`, `prompts/`, `configs/`, `monitoring/`, `tests/`, `scripts/`, `docker/`, `docs/`, `artifacts/reference/`, `releases/`, `test_results/`, `Makefile`, `Dockerfile`, `docker-compose.yml`, `project_passport.md`.

@@ -256,7 +256,7 @@ def collect() -> dict:
             "ollama_api_ps (финальный код-путь). Контейнерные прогоны (без "
             "NVIDIA toolkit) имеют vram_peak_gb = null. GPU-секунды не "
             "измеряются; латентность измеряется end-to-end (включая Ollama "
-            "scheduling). См. docs/resources.md и docs/provenance.md."
+            "scheduling). См. docs/resources.md."
         ),
     }
 

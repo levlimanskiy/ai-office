@@ -9,7 +9,7 @@
       "expect": {
         "release": "passed"
       },
-      "note": "Reference evidence is the bare-metal run f26b0e908e0e (NewHorizons, RTX 3090), which passed the ORIGINAL vram-IN gate with a real vram_peak_gb=9.363. It is re-stamped against the current gate (vram dropped) by scripts/refresh_reference_gates.py; the verdict is unchanged (passed). See docs/provenance.md."
+      "note": "Reference evidence is the bare-metal run f26b0e908e0e (NewHorizons, RTX 3090), which passed the ORIGINAL vram-IN gate with a real vram_peak_gb=9.363. It is re-stamped against the current gate (vram dropped) by scripts/refresh_reference_gates.py; the verdict is unchanged (passed)."
     },
     {
       "key": "v1@eval_v1",
