@@ -1,9 +1,3 @@
-"""Fixtures for service tests (PLAN.md §13: no Ollama, no GPU).
-
-The app is built with an injected FakeClient and a temp log dir; the release
-is the real one from releases/current.json (whatever is currently published).
-"""
-
 from __future__ import annotations
 
 import json
@@ -20,12 +14,11 @@ REPO = Path(__file__).resolve().parent.parent.parent
 
 @pytest.fixture
 def current_release_id() -> str:
-    """The release_id currently in releases/current.json (no hardcoding)."""
     return json.loads(
         (REPO / "releases" / "current.json").read_text(encoding="utf-8")
     )["release_id"]
 
-# Schema-valid V2 flat response; values are grounded in TEXT (verified).
+
 VALID_RESPONSE = {
     "doc_type": "invoice",
     "department": "accounting",

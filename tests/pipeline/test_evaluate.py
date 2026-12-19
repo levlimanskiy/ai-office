@@ -1,5 +1,3 @@
-"""Tests for pipeline/evaluate.py (CPU-safe: FakeClient + --no-mlflow)."""
-
 from __future__ import annotations
 
 import json
@@ -53,15 +51,14 @@ class TestEvaluate:
         assert lin["code_sha256"] == E.lineage.code_sha256()
         assert lin["git_sha"] is None  # no git repo
 
-        # every case predicted the canned valid answer
         raw = (run_dir / "predictions.jsonl").read_text().splitlines()
         preds = [json.loads(line) for line in raw if line]
-        assert len(preds) == 40  # dev_v1
+        assert len(preds) == 40
         assert all(p["pred"]["department"] == "accounting" for p in preds)
         assert m["final_schema_valid_rate"] == 1.0
         assert 0.0 <= m["routing_accuracy"] <= 1.0
 
-        # csvs
+
         assert (run_dir / "confusion_matrix.csv").is_file()
         assert (run_dir / "per_case.csv").is_file()
 
@@ -88,10 +85,8 @@ class TestEvaluate:
     def test_repeat_agreement(self, tmp_path, monkeypatch, cfg, fake_build):
         monkeypatch.setattr(E, "RUNS", tmp_path)
         m = E.evaluate(cfg, "fake-model", "dev_v1", 2, no_mlflow=True)
-        # deterministic fake -> identical repeats
         assert m["repeat_agreement"] == 1.0
         assert m["compared"] == 40
-        # predictions contain both repeats
         preds = _run_dirs(tmp_path)[0] / "predictions.jsonl"
         lines = [line for line in preds.read_text().splitlines() if line]
         assert len(lines) == 80
@@ -103,7 +98,6 @@ class TestEvaluate:
         assert len(_run_dirs(tmp_path)) == 2
 
     def test_schema_invalid_counts(self, tmp_path, monkeypatch, cfg):
-        # default FakeClient returns "{}" -> schema_invalid on every case
         monkeypatch.setattr(E, "build_client", lambda c, m: E.FakeClient())
         monkeypatch.setattr(E, "RUNS", tmp_path)
         m = E.evaluate(cfg, "fake-model", "dev_v1", 1, no_mlflow=True)

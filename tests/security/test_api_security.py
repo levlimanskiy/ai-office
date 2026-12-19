@@ -1,10 +1,3 @@
-"""API security (B6): no raw text in request logs; oversized input rejected.
-
-Complements tests/service/test_api.py with a stricter, allowlist-based check on
-the request log and a positive control proving the `log_input_text` toggle is
-what gates raw text (default off). All LLM paths use FakeClient; no Ollama.
-"""
-
 from __future__ import annotations
 
 import json
@@ -26,10 +19,8 @@ class TestRequestLogNoRawText:
     def test_default_log_has_hash_and_length_but_no_text(self, client, settings):
         client.post("/predict", json={"text": TEXT})
         line = _log_lines(settings.log_dir)[-1]
-        # Identifying signals are present...
         assert line["input_chars"] == len(TEXT)
         assert line["input_sha256"]
-        # ...but the raw text is not.
         assert "input_text" not in line
         assert TEXT not in json.dumps(line, ensure_ascii=False)
 
@@ -40,8 +31,6 @@ class TestRequestLogNoRawText:
         assert not unexpected, f"log line has non-allowlisted fields: {unexpected}"
 
     def test_raw_text_only_when_explicitly_enabled(self, tmp_path):
-        # Positive control: with LOG_INPUT_TEXT=true the text IS logged, which
-        # proves the default (off) is what keeps it out.
         settings = Settings(
             release_pointer=Path("releases/current.json"),
             log_dir=tmp_path / "logs",
@@ -59,7 +48,7 @@ class TestRequestLogNoRawText:
 
 class TestOversizedInputRejected:
     def test_text_over_max_input_chars_is_422(self, client, fake_client):
-        r = client.post("/predict", json={"text": "а" * 25_000})  # > max_input_chars=20000
+        r = client.post("/predict", json={"text": "а" * 25_000})
         assert r.status_code == 422
         assert r.json()["error"]["code"] == "text_too_long"
         assert len(fake_client.calls) == 0  # model never called
@@ -74,7 +63,7 @@ class TestOversizedInputRejected:
         assert len(fake_client.calls) == 0
 
     def test_text_under_min_input_chars_is_422(self, client, fake_client):
-        r = client.post("/predict", json={"text": "abc"})  # < min_input_chars=15
+        r = client.post("/predict", json={"text": "abc"})
         assert r.status_code == 422
         assert r.json()["error"]["code"] == "text_too_short"
         assert len(fake_client.calls) == 0

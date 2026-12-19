@@ -1,4 +1,3 @@
-# --- Python ---
 __pycache__/
 *.py[cod]
 *.egg-info/
@@ -7,17 +6,14 @@ __pycache__/
 .ruff_cache/
 .mypy_cache/
 
-# --- Environment / secrets ---
 .env
 
-# --- Runtime / generated (NOT committed) ---
 logs/
 mlruns/
 mlflow.db
 airflow_home/
 *.db
 
-# --- Artifacts: keep reference/, ignore the generated ones ---
 artifacts/runs/
 artifacts/traces/
 artifacts/monitoring/
@@ -25,14 +21,12 @@ artifacts/airflow/
 artifacts/mlflow/
 artifacts/screenshots/
 
-# --- OS / editor ---
 .DS_Store
 .idea/
 .vscode/
 .ipynb_checkpoints/
 *.kate-swp
 
-# --- Agent / process files (kept locally, NOT committed) ---
 PLAN.md
 WORKFLOW.md
 audit.md
@@ -41,9 +35,3 @@ TRANSLATE.md
 handoff/H*.md
 *.docx
 description.txt
-
-# --- Explicitly COMMITTED (do NOT add to ignore) ---
-#   artifacts/reference/   small real results (gate reports, metrics, schema probe)
-#   releases/              current.json pointer + history.jsonl
-#   test_results/          human-run evidence (test_1, test_2, ...)
-#   eval/                  datasets + manifest + changelog

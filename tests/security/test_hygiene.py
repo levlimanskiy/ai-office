@@ -1,10 +1,3 @@
-"""Repo hygiene (B6): `.env` is gitignored; the secrets scanner passes.
-
-These guard against committing local credentials. The secrets scanner is the
-same tripwire CI runs (scripts/check_no_secrets.py); running it here keeps the
-guarantee in the test suite as well.
-"""
-
 from __future__ import annotations
 
 import subprocess

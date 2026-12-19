@@ -1,4 +1,4 @@
-# Service runtime only (PLAN.md §2): no MLflow, no heavy ML deps.
+# Только рантайм сервиса: без MLflow, без тяжёлых ML-зависимостей
 fastapi
 uvicorn[standard]
 pydantic>=2.7

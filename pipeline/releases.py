@@ -1,15 +1,3 @@
-"""Release records + pointer helpers (PLAN.md §8.4, §11, P7).
-
-Owns the on-disk release state:
-  - `releases/current.json`  — the pointer the service reads at startup
-                               (written atomically via tmp + os.replace).
-  - `releases/history.jsonl` — append-only audit log of publish/rollback events.
-
-Also resolves a run dir back to its release config (by `release_id` when present,
-else by `release_config_sha256` matched against `configs/releases/*.yaml`) so the
-`--run-key` CLIs work on runs created before `release_id` was added to lineage.
-"""
-
 from __future__ import annotations
 
 import hashlib
@@ -31,7 +19,6 @@ RUNS = REPO / "artifacts" / "runs"
 
 
 def atomic_write_json(path: Path, obj: dict[str, Any]) -> None:
-    """Write JSON via tmp file + os.replace so readers never see a partial file."""
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
     try:
@@ -46,7 +33,6 @@ def atomic_write_json(path: Path, obj: dict[str, Any]) -> None:
 
 
 def append_history(event: dict[str, Any]) -> None:
-    """Append one event to history.jsonl (append-only, one JSON object per line)."""
     HISTORY.parent.mkdir(parents=True, exist_ok=True)
     with HISTORY.open("a", encoding="utf-8") as f:
         f.write(json.dumps(event, ensure_ascii=False, sort_keys=True) + "\n")
@@ -66,10 +52,6 @@ def load_current() -> dict[str, Any] | None:
 
 
 def latest_event_for(release_id: str) -> dict[str, Any] | None:
-    """The latest publish/bootstrap event for `release_id` in history.jsonl.
-
-    History is append-only, so the last matching event is the most recent.
-    """
     best: dict[str, Any] | None = None
     for ev in load_history():
         if ev.get("event") in ("publish", "bootstrap") and ev.get("release_id") == release_id:
@@ -82,11 +64,6 @@ def sha256_file(path: Path) -> str:
 
 
 def resolve_release(run_dir: Path) -> tuple[str, dict[str, Any]]:
-    """Return (release_id, cfg) for a run dir.
-
-    Prefers `lineage.release_id`; falls back to matching `release_config_sha256`
-    against `configs/releases/*.yaml` (runs created before release_id was stored).
-    """
     lin = json.loads((run_dir / "lineage.json").read_text(encoding="utf-8"))
     rid = lin.get("release_id")
     if rid:
@@ -104,16 +81,11 @@ def resolve_release(run_dir: Path) -> tuple[str, dict[str, Any]]:
 
 
 def find_run_key(release_id: str, eval_version: str) -> str | None:
-    """Find an existing run key for (release_id, eval_version), if any.
-
-    Scans `artifacts/runs/*/lineage.json`. Used to resolve the key for an
-    already-complete run without a live metadata call (CPU-only path).
-    """
     cfg_path = RELEASES_CFG_DIR / f"{release_id}.yaml"
     if not cfg_path.exists():
         return None
     target = sha256_file(cfg_path)
-    best: tuple[str, str] | None = None  # (started_at, key)
+    best: tuple[str, str] | None = None
     for d in RUNS.iterdir() if RUNS.is_dir() else []:
         lin_path = d / "lineage.json"
         if not (d.is_dir() and lin_path.is_file()):

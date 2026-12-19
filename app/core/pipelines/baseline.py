@@ -1,13 +1,3 @@
-"""Baseline pipeline — `v1-baseline` (PLAN.md §8.1).
-
-Single zero-shot LLM call. Deliberately naive but *valid*:
-1. Raw text (no normalization) → user message; short RU system prompt.
-2. Schema `LLMOutputV1` passed in `format`.
-3. Pydantic validate. On failure → needs_review=true, [schema_invalid], no retry.
-4. Map to IntakeResult (no grounding/checksum/consistency; needs_review only on
-   failure or unknown/other).
-"""
-
 from __future__ import annotations
 
 from pathlib import Path
@@ -57,12 +47,10 @@ class BaselinePipeline:
     ) -> None:
         self._client = client
         self._options = options or {}
-        # Service mode (PLAN.md §13): transport failures surface as 5xx instead
-        # of a needs_review fallback. Eval mode (default) keeps the fallback.
         self._raise_on_llm_error = raise_on_llm_error
         d = Path(prompt_dir)
-        self._system = (d / "system.ru.txt").read_text(encoding="utf-8")
-        self._user_tpl = (d / "user.ru.txt").read_text(encoding="utf-8")
+        self._system = (d / "system.txt").read_text(encoding="utf-8")
+        self._user_tpl = (d / "user.txt").read_text(encoding="utf-8")
         self._schema = llm_json_schema(LLMOutputV1)
         self.last_trace = PipelineTrace()
 

@@ -1,5 +1,5 @@
-# Ablation rung L1: baseline + rich prompt / few-shot (component e only).
-# V1 schema (no rationale), no normalization/budgeting/repair/post-validation.
+# Ablation-ступень L1: baseline + богатый промпт / few-shot (только компонент e).
+# Схема V1 (без rationale), без нормализации/бюджетирования/repair/post-validation.
 release_id: v2-abl-prompt
 pipeline: structured
 model:
@@ -40,4 +40,4 @@ components:
   schema_v2: false
   repair: false
   post_validation: false
-  review_aggregation: true   # (i) safety net: always on
+  review_aggregation: true   # (i) страховочный слой: всегда включён

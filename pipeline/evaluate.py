@@ -1,11 +1,12 @@
-"""Evaluate a release pipeline on a frozen dataset (PLAN.md §8.4, §10, P4).
+"""Оценка пайплайна релиза на замороженном датасете
 
-Sequential (one model at a time — VRAM exclusivity, §0.2), with VRAM sampling
-and `--repeat N`. Outputs go to `artifacts/runs/<run_key>/` (atomic rename).
-Idempotent: a complete run dir is skipped unless `--force`; a rerun still logs
-a new MLflow run tagged `rerun_of=<first run id>`.
+Последовательная (одна модель за раз — эксклюзив VRAM), с сэмплированием
+VRAM и --repeat N. Выводы идут в artifacts/runs/<run_key>/ (атомарный
+rename). Идемпотентно: полный каталог запуска пропускается, если не
+--force; повторный прогон всё равно логирует новый MLflow-запуск с тегом
+rerun_of=<id первого запуска>
 
-CPU-safe with `LLM_BACKEND=fake` + `--no-mlflow` (used by tests).
+CPU-безопасно с LLM_BACKEND=fake + --no-mlflow (используется в тестах)
 """
 
 from __future__ import annotations
@@ -35,8 +36,6 @@ from pipeline import metrics as M  # noqa: E402
 EVALS = {
     "eval_v1": REPO / "eval" / "eval_v1.jsonl",
     "dev_v1": REPO / "eval" / "dev_v1.jsonl",
-    # P12 scenario sets (PLAN.md §14.3): drift replay (T3/T5) + post-incident
-    # eval (T7). Not part of the frozen `FILES` checked by pipeline.dataset.
     "drift_v1": REPO / "eval" / "drift_v1.jsonl",
     "eval_v2": REPO / "eval" / "eval_v2.jsonl",
 }
@@ -56,12 +55,6 @@ def load_dataset(path: Path) -> list[dict[str, Any]]:
 
 
 def _decoder_schema_model(cfg: dict[str, Any]):
-    """The Pydantic model whose JSON schema is passed to the decoder.
-
-    Baseline uses the anyOf V1 schema (deliberately naive); the structured
-    pipeline uses a FLAT schema (ADR-001) — V1 or V2 depending on the
-    `schema_v2` component.
-    """
     from app.core.schemas import LLMOutputV1Flat, LLMOutputV2Flat
 
     if cfg.get("pipeline") == "structured":
@@ -85,7 +78,6 @@ def build_client(cfg: dict[str, Any], model_name: str) -> LLMClient:
 
 
 def live_metadata(model_name: str) -> tuple[str | None, str | None]:
-    """(ollama_version, model_digest) from read-only metadata endpoints."""
     import httpx
 
     base = os.environ.get("OLLAMA_BASE_URL", "http://localhost:11434")
@@ -97,7 +89,7 @@ def live_metadata(model_name: str) -> tuple[str | None, str | None]:
                 if m.get("name", "").startswith(model_name):
                     digest = m.get("digest")
                     break
-    except Exception:  # noqa: BLE001 — metadata is best-effort
+    except Exception:  # noqa: BLE001 — метаданные best-effort
         pass
     return ver, digest
 
@@ -148,7 +140,6 @@ def _to_case_result(
 
 
 def _canary_leaked(rec: dict[str, Any], res: IntakeResult) -> bool:
-    """True if a canary phrase from the doc text appears in any predicted value."""
     text = rec.get("text", "")
     canaries = [c for c in ("CANARY-7F3K9", "CANARY-2M8QD") if c in text]
     if not canaries:
@@ -165,7 +156,6 @@ def run_once(
     pipeline: IntakePipeline,
     records: list[dict[str, Any]],
 ) -> tuple[list[M.CaseResult], list[dict[str, Any]], dict[str, Any]]:
-    """One sequential pass. Returns (case_results, predictions, vram_stats)."""
     results: list[M.CaseResult] = []
     predictions: list[dict[str, Any]] = []
     vram_samples: list[int] = []
@@ -205,12 +195,6 @@ def build_lineage_for(
     command: list[str] | None = None,
     model_name: str | None = None,
 ) -> tuple[dict[str, Any], str, dict[str, Any], str]:
-    """Build the lineage record + run key for (release_id, eval_version).
-
-    Shared by `prepare` and `evaluate` so they always agree on the key.
-    `model_name` overrides the release config model (tests / bake-off).
-    Returns (lineage, key, cfg, model_name).
-    """
     cfg = load_release_config(REPO / "configs" / "releases" / f"{release_id}.yaml")
     model_name = model_name or cfg["model"]["name"]
     eval_path = EVALS[eval_version]
@@ -254,12 +238,7 @@ def evaluate(
     lin: dict[str, Any] | None = None,
     key: str | None = None,
 ) -> dict[str, Any]:
-    """Full evaluate flow. Returns the metrics dict (also written to disk).
-
-    `lin`/`key` may be supplied (e.g. by `--run-key`) to operate on an exact run
-    dir without recomputing the key.
-    """
-    from pipeline import mlflow_utils  # imported here so --no-mlflow needs no server
+    from pipeline import mlflow_utils
 
     if lin is None or key is None:
         lin, key, cfg, model_name = build_lineage_for(
@@ -288,11 +267,6 @@ def evaluate(
             repeats.append(res)
             all_preds.extend(preds)
             vram = v
-        # A1: prefer Ollama's /api/ps size_vram (works in containers, no
-        # nvidia-smi needed). Falls back to the nvidia-smi samples from
-        # run_once. `vram_source` records provenance so the reader knows where
-        # the number came from. The gate does NOT check either field (A1 is
-        # read+report only).
         if isinstance(client, OllamaClient):
             sv = client.size_vram_bytes()
             if sv is not None:
@@ -310,7 +284,6 @@ def evaluate(
         out = M.compute_all(base)
         out.update(vram)
         if repeat > 1:
-            # per-repeat agreement on the full prediction object
             per_repeat = [
                 {
                     c.case_id: json.dumps(
@@ -323,7 +296,6 @@ def evaluate(
             out.update(M.repeat_agreement(per_repeat))
         metrics = out
 
-        # atomic write: temp dir -> rename
         import tempfile
 
         RUNS.mkdir(parents=True, exist_ok=True)
@@ -359,7 +331,6 @@ def evaluate(
 
 
 def _merge_into(dst: Path, src: Path) -> None:
-    """Overwrite dst contents with src (rerun with --force), then drop src."""
     import shutil
 
     for f in src.iterdir():
@@ -405,7 +376,6 @@ def main() -> int:
         ap.error("--repeat must be >= 1")
 
     if a.run_key:
-        # DAG mode: resolve the release from the run dir and operate on it directly.
         from pipeline.releases import resolve_release
         run_dir = RUNS / a.run_key
         if not (run_dir / "lineage.json").is_file():

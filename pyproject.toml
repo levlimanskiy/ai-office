@@ -4,8 +4,8 @@ version = "0.1.0"
 description = "LLM Document Intake Service — MLOps final project (Path A, local Ollama)"
 readme = "README.md"
 requires-python = ">=3.12"
-# Runtime dependencies are managed via requirements*.txt (pinned), not here, so the
-# service image and the pipeline share one pinned source of truth (PLAN.md §2).
+# Runtime-зависимости управляются через requirements*.txt (зафиксированы), а не
+# здесь, чтобы сервисный образ и пайплайн делили один зафиксированный источник.
 
 [tool.ruff]
 line-length = 100

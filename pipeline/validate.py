@@ -1,12 +1,3 @@
-"""Quality gate (PLAN.md §10.2, §10.3).
-
-Pure, deterministic pass/fail over a metrics dict, using the frozen
-`configs/gate.yaml`. `evaluate_gate` is a pure function (unit-tested); the CLI
-(`main`) reads a run's `metrics.json`, writes `gate_report.json`, logs the result
-to the run's MLflow entry (tag `gate.status`, metric `gate_passed`), prints a
-table, and exits 0 (passed) / 1 (failed).
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -37,10 +28,6 @@ def load_gate(path: Path = DEFAULT_GATE) -> dict[str, Any]:
     return cfg
 
 
-# Honest, non-gated metrics surfaced for context (Tier B / B3).
-# `final_schema_valid_rate` is 1.0 by construction (coerce-to-null), so
-# `first_pass_schema_valid_rate` is the real signal; the others are the
-# sub-1.0 metrics that actually discriminate on eval_v1.
 CONTEXT_METRICS = (
     "first_pass_schema_valid_rate",
     "extraction_micro_f1",
@@ -51,7 +38,7 @@ CONTEXT_METRICS = (
 
 @dataclass
 class GateReport:
-    status: str  # "passed" | "failed"
+    status: str
     profile: str
     checks: list[dict[str, Any]] = field(default_factory=list)
     regression: list[dict[str, Any]] = field(default_factory=list)
@@ -89,7 +76,6 @@ def evaluate_gate(
     profile: str,
     production_metrics: dict[str, Any] | None = None,
 ) -> GateReport:
-    """Evaluate `metrics` against `gate_cfg[profile]`. Pure and deterministic."""
     prof = gate_cfg["profiles"].get(profile)
     if prof is None:
         raise ValueError(f"unknown gate profile: {profile!r}")
@@ -103,8 +89,6 @@ def evaluate_gate(
         value = metrics.get(metric)
         optional = bool(chk.get("optional", False))
         if value is None and optional:
-            # Optional check (e.g. routing_macro_f1_long) skipped when the set
-            # has no applicable cases — not a failure, just not measurable.
             ok = True
             note = "skipped (metric absent — no applicable cases)"
         else:
@@ -123,7 +107,6 @@ def evaluate_gate(
             entry["note"] = note
         checks.append(entry)
 
-    # Regression-vs-production: only when a production baseline is supplied.
     regression: list[dict[str, Any]] = []
     reg_rules = prof.get("regression_vs_production", [])
     if production_metrics is not None and reg_rules:
@@ -145,7 +128,6 @@ def evaluate_gate(
                 })
                 all_ok = all_ok and ok
             elif rule.get("rule") == "no_new_failures_on_tag":
-                # Any check the production release passed must not newly fail.
                 for chk in prof.get("checks", []):
                     m = chk["metric"]
                     prod_val = production_metrics.get(m)
@@ -161,9 +143,6 @@ def evaluate_gate(
                     })
                     all_ok = all_ok and ok
 
-    # Surface the honest, non-gated metrics (B3): first_pass is the real schema
-    # signal (final is 1.0 by construction); the rest are the sub-1.0 metrics
-    # that actually discriminate on eval_v1.
     context = [
         {"metric": m, "value": None if metrics.get(m) is None else float(metrics[m])}
         for m in CONTEXT_METRICS
@@ -190,11 +169,6 @@ def write_report(report: GateReport, run_dir: Path) -> Path:
 def log_gate_to_mlflow(
     report: GateReport, run_dir: Path, mlflow_uri: str | None = None
 ) -> bool:
-    """Log gate.status / gate_passed to the run's existing MLflow entry.
-
-    Returns True if logged. No-op (False) if there is no run id or MLflow is
-    unavailable — the gate result is still on disk in gate_report.json.
-    """
     id_file = run_dir / "mlflow_run_id.json"
     if not id_file.exists():
         return False
@@ -211,7 +185,7 @@ def log_gate_to_mlflow(
             mlflow.log_metric("gate_passed", 1.0 if report.passed else 0.0)
             mlflow.log_artifact(str(run_dir / "gate_report.json"))
         return True
-    except Exception:  # noqa: BLE001 - logging must never fail the gate
+    except Exception:  # noqa: BLE001 - логирование не должно ронять gate
         return False
 
 

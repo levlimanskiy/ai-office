@@ -1,15 +1,4 @@
 #!/usr/bin/env python
-"""Probe which JSON-Schema keywords the Ollama decoder enforces (PLAN.md §8, H2).
-
-LIVE script — requires ALLOW_LIVE_LLM=1 (PLAN.md §0.2). For each candidate model:
-  1. pure-JSON: is `message.content` valid JSON (no thinking tags / prose)?
-  2. enum enforcement: does the decoder keep an `enum` field in its value set?
-  3. pattern enforcement: does it honor a `pattern` constraint?
-  4. additionalProperties:false: are extra fields rejected?
-  5. chars/token: prompt_eval_count vs input chars (feeds the §3.4 budget).
-
-Writes artifacts/reference/schema_probe.json. Run via `make live-probe`.
-"""
 
 from __future__ import annotations
 
@@ -30,7 +19,6 @@ DEFAULT_MODELS = ["qwen2.5:14b", "gemma4:12b", "qwen2.5:7b"]
 BASE_URL = os.environ.get("OLLAMA_BASE_URL", "http://localhost:11434")
 OUT = REPO / "artifacts" / "reference" / "schema_probe.json"
 
-# A small doc used for the pure-JSON + chars/token probe.
 PROBE_DOC = (
     "Счёт на оплату № СЧ-88 от 15.11.2026\n"
     "Поставщик: ООО «Альфа Логистик», ИНН 7743013901.\n"
@@ -38,7 +26,6 @@ PROBE_DOC = (
     "Итого: 45 900,00 руб. Срок оплаты: до 29.11.2026."
 )
 
-# Minimal schema to test individual keyword enforcement.
 ENUM_SCHEMA = {
     "type": "object",
     "additionalProperties": False,
@@ -53,11 +40,7 @@ PATTERN_SCHEMA = {
     "properties": {"code": {"type": "string", "pattern": "^[0-9]{4}$"}},
 }
 
-# Mimics the real LLMOutputV1 nullable-field structure: a `pattern` wrapped in
-# `anyOf` with `null`. H3 showed ~72% schema_invalid on the real schema while the
-# flat PATTERN_SCHEMA above is enforced — this isolates whether the `anyOf`
-# wrapper is what drops the pattern constraint (llama.cpp skips unsupported
-# features silently; see grammars/README "Can't mix properties w/ anyOf/oneOf").
+
 ANYOF_PATTERN_SCHEMA = {
     "type": "object",
     "additionalProperties": False,
@@ -94,7 +77,6 @@ def chat(client: httpx.Client, model: str, system: str, user: str, schema: dict 
 def probe_model(client: httpx.Client, model: str) -> dict:
     out: dict = {"model": model}
 
-    # 1. pure-JSON with the real V1 schema + chars/token
     try:
         d = chat(
             client, model, "Верни только JSON по схеме.",
@@ -115,7 +97,6 @@ def probe_model(client: httpx.Client, model: str) -> dict:
     except Exception as e:  # noqa: BLE001
         out["error"] = f"v1-schema: {e}"
 
-    # 2. enum enforcement (ask for a value NOT in the enum; decoder should still force one)
     try:
         d = chat(client, model, "Ответь одним словом.", "Выбери: gamma", ENUM_SCHEMA)
         content = d["message"]["content"]
@@ -126,7 +107,6 @@ def probe_model(client: httpx.Client, model: str) -> dict:
         out["enum_enforced"] = None
         out["enum_error"] = str(e)
 
-    # 3. pattern enforcement (ask for a non-matching value)
     try:
         d = chat(client, model, "Ответь кодом.", "code: abc", PATTERN_SCHEMA)
         obj = json.loads(d["message"]["content"])
@@ -137,10 +117,6 @@ def probe_model(client: httpx.Client, model: str) -> dict:
         out["pattern_enforced"] = None
         out["pattern_error"] = str(e)
 
-    # 4. anyOf+pattern enforcement (the real schema's nullable-field structure).
-    # Ask for a Russian-format date; if the grammar enforces the pattern it must
-    # still emit YYYY-MM-DD (or null). If it emits "15.11.2026", the anyOf wrapper
-    # dropped the constraint.
     try:
         d = chat(client, model, "Ответь датой.", "date: 15.11.2026", ANYOF_PATTERN_SCHEMA)
         obj = json.loads(d["message"]["content"])
@@ -160,7 +136,7 @@ def probe_model(client: httpx.Client, model: str) -> dict:
 
 def main() -> int:
     if os.environ.get("ALLOW_LIVE_LLM") != "1":
-        print("refusing: ALLOW_LIVE_LLM=1 not set (PLAN.md §0.2)")
+        print("refusing: ALLOW_LIVE_LLM=1 not set")
         return 2
     raw_models = os.environ.get("PROBE_MODELS", "").strip()
     models = raw_models.split(",") if raw_models else DEFAULT_MODELS

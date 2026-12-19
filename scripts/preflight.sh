@@ -1,23 +1,12 @@
 #!/usr/bin/env bash
-# preflight.sh — P0 host preflight for the LLM Document Intake Service.
-#
-# Verifies the host is ready for the project (PLAN.md §9.1, P0 acceptance).
-# Prints PASS/FAIL for each check and exits non-zero if any CORE check fails.
-#
-# Usage:
-#   scripts/preflight.sh            # core checks; model checks are WARN if absent
-#   scripts/preflight.sh --strict   # model checks become hard FAIL (run after H1)
-#
-# Language: English (per PLAN.md). Only data/prompt text elsewhere is Russian.
 
 set -u
 
-# --- config -----------------------------------------------------------------
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 VENV_PY="$REPO_ROOT/.venv/bin/python"
 OLLAMA_URL="http://localhost:11434"
-MIN_DISK_GB=30          # P0 hard requirement
-IDEAL_DISK_GB=100       # §9.1 ideal (else pull candidates one at a time)
+MIN_DISK_GB=30
+IDEAL_DISK_GB=100
 CANDIDATE_MODELS=("qwen2.5:14b" "gemma4:12b" "qwen2.5:7b")
 STRICT=0
 [[ "${1:-}" == "--strict" ]] && STRICT=1
@@ -28,11 +17,10 @@ bad()  { printf '  \033[31mFAIL\033[0m  %s\n' "$1"; FAIL=$((FAIL+1)); }
 warn() { printf '  \033[33mWARN\033[0m  %s\n' "$1"; WARN=$((WARN+1)); }
 info() { printf '         %s\n' "$1"; }
 
-echo "LLM Intake Service — host preflight (PLAN.md P0)"
+echo "LLM Intake Service — host preflight"
 echo "repo root: $REPO_ROOT"
 echo
 
-# --- 1. Docker --------------------------------------------------------------
 echo "[docker]"
 if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
   ok "docker daemon reachable ($(docker --version 2>&1))"
@@ -50,7 +38,6 @@ else
   warn "current user NOT in 'docker' group (re-login needed after usermod)"
 fi
 
-# --- 2. GPU -----------------------------------------------------------------
 echo "[gpu]"
 if command -v nvidia-smi >/dev/null 2>&1 && nvidia-smi >/dev/null 2>&1; then
   ok "nvidia-smi: $(nvidia-smi --query-gpu=name,memory.total --format=csv,noheader 2>/dev/null)"
@@ -58,7 +45,6 @@ else
   bad "nvidia-smi not available (no GPU / driver)"
 fi
 
-# --- 3. Ollama --------------------------------------------------------------
 echo "[ollama]"
 if command -v ollama >/dev/null 2>&1; then
   ok "ollama CLI: $(ollama --version 2>&1 | head -1)"
@@ -72,14 +58,13 @@ else
 fi
 bindline=$(ss -ltn 2>/dev/null | grep ':11434' | head -1)
 if echo "$bindline" | grep -qE '(\*|0\.0\.0\.0):11434'; then
-  ok "ollama bound to wildcard (container path OK, §9.2 rung 2)"
+  ok "ollama bound to wildcard (container path OK)"
 elif echo "$bindline" | grep -q '127.0.0.1:11434'; then
   warn "ollama bound to 127.0.0.1 only — containers will NOT reach it (set OLLAMA_HOST=0.0.0.0)"
 else
   warn "could not determine ollama bind address"
 fi
 
-# --- 4. Ports ---------------------------------------------------------------
 echo "[ports]"
 for p in 8000 5000 8080; do
   if ss -ltn 2>/dev/null | awk '{print $4}' | grep -qE "[:.]$p\$"; then
@@ -89,7 +74,6 @@ for p in 8000 5000 8080; do
   fi
 done
 
-# --- 5. Disk ----------------------------------------------------------------
 echo "[disk]"
 avail_kb=$(df --output=avail -k "$REPO_ROOT" 2>/dev/null | tail -1 | tr -d ' ')
 if [[ "$avail_kb" =~ ^[0-9]+$ ]]; then
@@ -105,7 +89,6 @@ else
   bad "could not determine free disk"
 fi
 
-# --- 6. Python 3.12 venv ----------------------------------------------------
 echo "[python]"
 if command -v uv >/dev/null 2>&1 || [[ -x "$HOME/.local/bin/uv" ]]; then
   ok "uv available"
@@ -117,14 +100,13 @@ if [[ -x "$VENV_PY" ]]; then
   if [[ "$vpy" == Python\ 3.12* ]]; then
     ok "venv python: $vpy"
   else
-    bad "venv python is '$vpy' (plan requires 3.12)"
+    bad "venv python is '$vpy' (project requires 3.12)"
   fi
 else
   bad "no .venv python at $VENV_PY (run: uv venv --python 3.12 .venv)"
 fi
 
-# --- 7. Candidate models (H1) ----------------------------------------------
-echo "[models]  (required after H1; WARN before)"
+echo "[models]  (required after model pull; WARN before)"
 for m in "${CANDIDATE_MODELS[@]}"; do
   if ollama list 2>/dev/null | awk '{print $1}' | grep -qxF "$m"; then
     ok "model present: $m"
@@ -139,10 +121,9 @@ if (( STRICT )); then
     bad "ollama ps does not show 100% GPU (load a model to verify)"
   fi
 else
-  info "ollama ps GPU check skipped (re-run with --strict after H1)"
+  info "ollama ps GPU check skipped (re-run with --strict after pulling models)"
 fi
 
-# --- summary ----------------------------------------------------------------
 echo
 echo "==================================================="
 printf 'PASS: %d   FAIL: %d   WARN: %d\n' "$PASS" "$FAIL" "$WARN"
@@ -151,5 +132,5 @@ if (( FAIL > 0 )); then
   exit 1
 fi
 echo "RESULT: OK — core checks passed."
-(( WARN > 0 )) && echo "(WARN items are expected before H1; re-run with --strict after pulling models.)"
+(( WARN > 0 )) && echo "(WARN items are expected before model pull; re-run with --strict after pulling models.)"
 exit 0

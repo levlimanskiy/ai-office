@@ -1,13 +1,4 @@
 #!/usr/bin/env python3
-"""Secret scanner for CI (PLAN.md §15, §14.6).
-
-Scans the files git would ship (tracked + untracked-but-not-ignored) for
-high-confidence secret patterns. Exits 0 when clean, 1 when a candidate is
-found. Deliberately high-precision (few false positives) — it is a tripwire,
-not a DLP engine.
-
-Usage:  python scripts/check_no_secrets.py
-"""
 
 from __future__ import annotations
 
@@ -17,8 +8,6 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 
-# High-confidence secret patterns (avoid matching documented placeholders,
-# env-var *names*, or example values that are clearly not real credentials).
 _AWS_SECRET = (
     r"(?i)aws.{0,20}secret.{0,20}['\"]?\s*[:=]\s*['\"]?[A-Za-z0-9/+=]{40}"
 )
@@ -37,21 +26,17 @@ PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("Slack token", re.compile(r"\bxox[baprs]-[A-Za-z0-9-]{10,}\b")),
     ("Google API key", re.compile(r"\bAIza[0-9A-Za-z_-]{35}\b")),
     ("Private key material", re.compile(_PRIVKEY_MAT)),
-    # Generic high-entropy credential assignment (name looks like a secret,
-    # value is a long token). Excludes obvious placeholders.
     ("credential assignment", re.compile(_CRED_ASSIGN)),
 ]
 
-# Values that are clearly placeholders / documentation, not real secrets.
 PLACEHOLDER = re.compile(
     r"(?i)(your[_-]?|example|placeholder|changeme|redacted|xxx+|<.*>|dummy|sample|fake|test[_-]?token|none|null|true|false)"
 )
 
-MAX_BYTES = 2_000_000  # skip anything larger (binaries, datasets, wheels)
+MAX_BYTES = 2_000_000
 
 
 def _candidate_files() -> list[Path]:
-    """Tracked files + untracked files that are not gitignored."""
     files: set[Path] = set()
     try:
         tracked = subprocess.run(
@@ -62,7 +47,6 @@ def _candidate_files() -> list[Path]:
             cwd=REPO, capture_output=True, text=True, check=True,
         ).stdout.splitlines()
     except (subprocess.CalledProcessError, FileNotFoundError):
-        # Not a git repo (shouldn't happen in CI); fall back to a tree walk.
         return [p for p in REPO.rglob("*") if p.is_file()]
     for rel in tracked + untracked:
         p = (REPO / rel).resolve()

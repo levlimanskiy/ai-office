@@ -1,17 +1,17 @@
-"""monitoring/report.py — operational signal report (PLAN.md §14.1, §14.2).
+"""monitoring/report.py — отчёт по операционным сигналам
 
-Reads `logs/requests.jsonl` (the last `--window` requests) and computes the
-§14.2 signals, each with an `ok|warn|critical` status, plus the operational
-summary (request counts, error rate by error_code, latency p50/p95 per release,
-token means, review/repair/truncation/overflow rates, department mix,
-input-length distribution). Writes `artifacts/monitoring/summary_<ts>.{json,md}`.
+Читает logs/requests.jsonl (последние --window запросов) и считает
+сигналы, каждый со статусом ok|warn|critical, плюс операционную сводку
+(число запросов, доля ошибок по error_code, latency p50/p95 по релизам,
+средние токены, доли review/repair/truncation/overflow, микс отделов,
+распределение длины входа). Пишет artifacts/monitoring/summary_<ts>.{json,md}
 
-CPU-only: reads the request log + the active release's eval metrics + the
-dev/eval reference distributions. No LLM, no GPU, no network.
+Только CPU: читает лог запросов + eval-метрики активного релиза +
+reference-распределения dev/eval. Без LLM, без GPU, без сети
 
-The "vs. eval reference" signals (latency p95 ratio, review-rate delta,
-input-length PSI, department-mix PSI) need a reference; when the active
-release's metrics are unavailable they are omitted (never silently passed).
+Сигналы «vs. eval reference» (latency p95 ratio, delta review-rate,
+PSI длины входа, PSI микса отделов) требуют reference; если метрики
+активного релиза недоступны, они пропускаются (никогда не проходят молча)
 """
 
 from __future__ import annotations
@@ -31,10 +31,8 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 
 
-# --- reference / quantile helpers -------------------------------------------
 
 def _quantile(sorted_vals: list[float], q: float) -> float:
-    """Linear-interpolated quantile of an ascending list (q in [0, 1])."""
     if not sorted_vals:
         return 0.0
     if len(sorted_vals) == 1:
@@ -49,10 +47,6 @@ def _quantile(sorted_vals: list[float], q: float) -> float:
 def psi_numeric(
     observed: list[float], reference: list[float], bins: int = 10, eps: float = 1e-6
 ) -> float:
-    """Population Stability Index: `bins` bins from reference quantiles + eps smoothing.
-
-    Rule of thumb (PLAN §14.2): < 0.10 stable, 0.10–0.25 moderate, > 0.25 significant.
-    """
     if not observed or not reference:
         return 0.0
     ref_sorted = sorted(reference)
@@ -81,7 +75,6 @@ def psi_numeric(
 def psi_categorical(
     observed: list[str], reference_counts: dict[str, int], eps: float = 1e-6
 ) -> float:
-    """PSI over a categorical distribution (e.g. department mix)."""
     n_obs = len(observed)
     n_ref = sum(reference_counts.values())
     if n_obs == 0 or n_ref == 0:
@@ -96,7 +89,6 @@ def psi_categorical(
     return total
 
 
-# --- signal computation ------------------------------------------------------
 
 def _has_reason(record: dict[str, Any], reasons: tuple[str, ...]) -> bool:
     rrs = record.get("review_reasons") or []
@@ -119,18 +111,15 @@ def _signal(
 def compute_signals(
     records: list[dict], reference: dict[str, Any], thresholds: dict[str, Any]
 ) -> list[dict]:
-    """Compute the §14.2 signals. Signals needing a missing reference are omitted."""
     n = len(records)
     if n == 0:
         return []
     signals: list[dict] = []
 
-    # 1. 5xx / error rate (no reference needed)
     errors = sum(1 for r in records if (r.get("http_status") or 200) >= 500 or r.get("error_code"))
     t = thresholds["error_rate"]
     signals.append(_signal("error_rate", errors / n, t["warn"], t["critical"]))
 
-    # 2. latency p95 vs. active release's eval p95 (needs reference)
     if reference.get("latency_p95_s"):
         lat = [r["latency_ms"] / 1000.0 for r in records if r.get("latency_ms") is not None]
         if lat:
@@ -138,36 +127,30 @@ def compute_signals(
             t = thresholds["latency_p95_ratio"]
             signals.append(_signal("latency_p95_ratio", ratio, t["warn"], t["critical"]))
 
-    # 3. needs_review rate vs. release's eval value, in percentage points
     if reference.get("review_rate") is not None:
         review = sum(1 for r in records if r.get("needs_review")) / n
         delta_pp = (review - reference["review_rate"]) * 100.0
         t = thresholds["review_rate_delta_pp"]
         signals.append(_signal("review_rate_delta_pp", delta_pp, t["warn"], t["critical"]))
 
-    # 4. truncated_input OR ungrounded_field rate
     tu = sum(1 for r in records if _has_reason(r, ("truncated_input", "ungrounded_field"))) / n
     t = thresholds["truncated_or_ungrounded_rate"]
     signals.append(_signal("truncated_or_ungrounded_rate", tu, t["warn"], t["critical"]))
 
-    # 5. context_overflow rate
     co = sum(1 for r in records if _has_reason(r, ("context_overflow",))) / n
     t = thresholds["context_overflow_rate"]
     signals.append(_signal("context_overflow_rate", co, t["warn"], t["critical"]))
 
-    # 6. repair rate
     rep = sum(1 for r in records if r.get("repaired")) / n
     t = thresholds["repair_rate"]
     signals.append(_signal("repair_rate", rep, t["warn"], t["critical"]))
 
-    # 7. input-length PSI vs. reference (dev+eval)
     if reference.get("input_length_ref"):
         obs = [r["input_chars"] for r in records if r.get("input_chars") is not None]
         p = psi_numeric(obs, reference["input_length_ref"])
         t = thresholds["input_length_psi"]
         signals.append(_signal("input_length_psi", p, t["warn"], t["critical"]))
 
-    # 8. department-mix PSI vs. reference (dev+eval)
     if reference.get("department_ref"):
         obs = [r["department"] for r in records if r.get("department")]
         p = psi_categorical(obs, reference["department_ref"])
@@ -178,7 +161,6 @@ def compute_signals(
 
 
 def summarize(records: list[dict]) -> dict[str, Any]:
-    """Operational summary (PLAN §14.1): counts, rates, latency, tokens, mixes."""
     n = len(records)
     if n == 0:
         return {"requests": 0}
@@ -234,10 +216,8 @@ def overall_status(signals: list[dict]) -> str:
     return "ok"
 
 
-# --- reference loading -------------------------------------------------------
 
 def load_reference(repo: Path) -> dict[str, Any]:
-    """Active release's eval metrics + dev/eval reference distributions."""
     ref: dict[str, Any] = {}
     current = repo / "releases" / "current.json"
     if current.is_file():
@@ -284,44 +264,30 @@ def load_requests(path: Path, window: int | None = None) -> list[dict]:
 
 
 def predict_only(records: list[dict]) -> list[dict]:
-    """Keep only `/predict` records when the log carries a `route` field.
-
-    The service middleware logs every request (incl. /health, /version) to
-    requests.jsonl; only /predict records have routing/extraction fields.
-    Synthetic test records have no `route`, so they pass through unchanged.
-    """
     if any(r.get("route") for r in records):
         return [r for r in records if r.get("route") == "/predict"]
     return records
 
 
 def select_records(records: list[dict], window: int | None = None) -> list[dict]:
-    """Filter to `/predict` records, then apply the rolling window.
-
-    The window applies to `/predict` records, NOT to all records: the log also
-    carries /health, /version, /v1/models, etc. Windowing before filtering would
-    push the /predict records out of the window (e.g. a burst of health checks
-    after a replay) and score 0 records.
-    """
     records = predict_only(records)
     if window:
         records = records[-window:]
     return records
 
 
-# --- rendering ---------------------------------------------------------------
 
 def render_md(report: dict[str, Any]) -> str:
     lines = [
-        f"# Monitoring summary — {report['generated_at']}",
+        f"# Сводка мониторинга — {report['generated_at']}",
         "",
-        f"- release: `{report['release_id']}`",
-        f"- window: {report['window']} requests",
-        f"- **overall: {report['overall']}**",
+        f"- релиз: `{report['release_id']}`",
+        f"- окно: {report['window']} запросов",
+        f"- **итог: {report['overall']}**",
         "",
-        "## Signals",
+        "## Сигналы",
         "",
-        "| signal | value | warn | critical | status |",
+        "| сигнал | значение | warn | critical | статус |",
         "|---|---|---|---|---|",
     ]
     for s in report["signals"]:
@@ -329,27 +295,27 @@ def render_md(report: dict[str, Any]) -> str:
             f"| {s['signal']} | {s['value']} | {s['warn']} | {s['critical']} | **{s['status']}** |"
         )
     s = report["summary"]
-    lines += ["", "## Summary", ""]
-    lines.append(f"- requests: {s.get('requests')}")
-    extra = f" (by code: {s['error_by_code']})" if s.get("error_by_code") else ""
-    lines.append(f"- error rate: {s.get('error_rate', 0):.3f}{extra}")
+    lines += ["", "## Сводка", ""]
+    lines.append(f"- запросы: {s.get('requests')}")
+    extra = f" (по кодам: {s['error_by_code']})" if s.get("error_by_code") else ""
+    lines.append(f"- доля ошибок: {s.get('error_rate', 0):.3f}{extra}")
     for rid, v in (s.get("latency_per_release") or {}).items():
         lines.append(f"- latency `{rid}`: p50 {v['p50_s']}s, p95 {v['p95_s']}s (n={v['n']})")
     if s.get("mean_prompt_tokens") is not None:
         lines.append(
-            f"- tokens: mean prompt {s['mean_prompt_tokens']}, "
-            f"mean completion {s['mean_completion_tokens']}"
+            f"- токены: средний промпт {s['mean_prompt_tokens']}, "
+            f"средний ответ {s['mean_completion_tokens']}"
         )
-    lines.append(f"- review rate: {s.get('review_rate', 0):.3f}")
-    lines.append(f"- repair rate: {s.get('repair_rate', 0):.3f}")
-    lines.append(f"- truncated_input rate: {s.get('truncated_input_rate', 0):.3f}")
-    lines.append(f"- context_overflow rate: {s.get('context_overflow_rate', 0):.3f}")
+    lines.append(f"- доля review: {s.get('review_rate', 0):.3f}")
+    lines.append(f"- доля repair: {s.get('repair_rate', 0):.3f}")
+    lines.append(f"- доля truncated_input: {s.get('truncated_input_rate', 0):.3f}")
+    lines.append(f"- доля context_overflow: {s.get('context_overflow_rate', 0):.3f}")
     if s.get("department_mix"):
-        lines.append(f"- department mix: {s['department_mix']}")
+        lines.append(f"- микс отделов: {s['department_mix']}")
     il = s.get("input_length") or {}
     if il.get("mean") is not None:
         lines.append(
-            f"- input length (chars): min {il['min']}, mean {il['mean']}, "
+            f"- длина входа (символы): min {il['min']}, mean {il['mean']}, "
             f"p50 {il['p50']}, p95 {il['p95']}, max {il['max']}"
         )
     lines.append("")

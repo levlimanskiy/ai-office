@@ -1,11 +1,3 @@
-"""Lineage record + run identity (PLAN.md §8.4).
-
-No git repo in this project (author instruction), so the code component of the
-run key is a content hash over `app/ pipeline/ configs/ prompts/ eval/`
-instead of `git rev-parse HEAD:app HEAD:pipeline`. Same property: docs-only
-changes do not change the key, code changes do.
-"""
-
 from __future__ import annotations
 
 import hashlib
@@ -26,7 +18,6 @@ def sha256_file(path: Path) -> str:
 
 
 def code_sha256(root: Path = REPO) -> str:
-    """Stable hash over the content of the code-bearing directories."""
     h = hashlib.sha256()
     files: list[Path] = []
     for d in CODE_DIRS:
@@ -54,7 +45,6 @@ def schema_sha256(schema: dict) -> str:
 
 
 def run_key(parts: dict) -> str:
-    """PLAN.md §8.4: sha256 over sorted parts (NOT timestamps), first 12 hex."""
     blob = json.dumps(parts, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
     return hashlib.sha256(blob.encode()).hexdigest()[:12]
 
@@ -75,7 +65,6 @@ def _gpu_info() -> dict[str, Any] | None:
 
 
 def vram_used_mb() -> int | None:
-    """Current GPU memory usage in MB (None if nvidia-smi unavailable)."""
     try:
         out = subprocess.run(
             ["nvidia-smi", "--query-gpu=memory.used", "--format=csv,noheader,nounits"],
@@ -104,9 +93,8 @@ def collect_lineage(
     model_digest: str | None = None,
     ollama_version: str | None = None,
 ) -> dict[str, Any]:
-    """Build the lineage record (PLAN.md §8.4). Live-only fields may be None."""
     return {
-        "git_sha": None,  # no git repo (author instruction); see code_sha256
+        "git_sha": None,
         "code_sha256": code_sha256(),
         "python_version": platform.python_version(),
         "requirements_sha256": sha256_file(REPO / "requirements-pipeline.txt"),
@@ -130,7 +118,6 @@ def collect_lineage(
 
 
 def lineage_parts(lineage: dict[str, Any]) -> dict[str, Any]:
-    """The hash-stable subset of the lineage used for the run key."""
     return {
         "code_sha256": lineage["code_sha256"],
         "release_config_sha256": lineage["release_config_sha256"],
@@ -150,6 +137,5 @@ def key_for(lineage: dict[str, Any]) -> str:
 
 
 def is_complete(run_dir: Path) -> bool:
-    """A run dir is complete when its three core outputs exist."""
     core = ("lineage.json", "metrics.json", "predictions.jsonl")
     return all((run_dir / f).is_file() for f in core)

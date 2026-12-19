@@ -1,4 +1,4 @@
-# configs/taxonomy.yaml — single source of truth for the domain (PLAN.md §4).
+# configs/taxonomy.yaml — single source of truth for the domain.
 # Prompts and validators are derived from / checked against this file.
 # English enum values; Russian names/descriptions live here for the prompt only.
 

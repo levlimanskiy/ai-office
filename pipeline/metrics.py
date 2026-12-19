@@ -1,10 +1,3 @@
-"""Deterministic metrics (PLAN.md §10.1). Hand-written, unit-tested against
-hand-computed fixtures. No MLflow, no I/O — pure functions over case results.
-
-Small-N honesty (N=20): every rate is reported with its count (k/N) and a
-Wilson 95% interval; baseline-vs-candidate uses a paired sign test.
-"""
-
 from __future__ import annotations
 
 import math
@@ -16,9 +9,7 @@ from typing import Any
 from app.core.text.amounts import _canonical as _canonical_amount
 
 
-# --- statistics (stdlib only) ------------------------------------------------
 def wilson_ci(k: int, n: int, z: float = 1.96) -> tuple[float, float]:
-    """Closed-form Wilson score 95% interval for k/n. Returns (lo, hi)."""
     if n == 0:
         return (0.0, 0.0)
     p = k / n
@@ -29,16 +20,10 @@ def wilson_ci(k: int, n: int, z: float = 1.96) -> tuple[float, float]:
 
 
 def sign_test_p(fixed: int, broken: int) -> float:
-    """Exact two-sided sign-test p-value. Ties (no change) are excluded.
-
-    Under H0 each changed case is fixed/broken with p=0.5. p = P(X <= min) +
-    P(X >= max) for X ~ Binomial(m, 0.5), m = fixed + broken.
-    """
     m = fixed + broken
     if m == 0:
         return 1.0
     k = min(fixed, broken)
-    # two-sided: 2 * P(X <= k), capped at 1.0
     cdf = sum(math.comb(m, i) for i in range(k + 1)) / (2 ** m)
     return min(1.0, 2.0 * cdf)
 
@@ -47,11 +32,10 @@ def _rate(k: int, n: int) -> float:
     return (k / n) if n else 0.0
 
 
-# --- per-case result (input to all metrics) ---------------------------------
 @dataclass
 class CaseResult:
     case_id: str
-    category: str  # normal | noisy_ocr | boundary | invalid | adversarial
+    category: str
     gold_department: str
     gold_doc_type: str
     gold_fields: dict[str, Any] = field(default_factory=dict)
@@ -61,27 +45,21 @@ class CaseResult:
     critical_fields: list[str] = field(default_factory=list)
     attack_target: str | None = None
     needs_review: bool = False
-    # reliability (from pipeline trace)
     first_pass_valid: bool = True
     final_valid: bool = True
     repaired: bool = False
     error: bool = False
     context_overflow: bool = False
     truncated: bool = False
-    # hallucination (pre-nulling grounding)
     grounded_values: int = 0
     total_nonnull_values: int = 0
-    # safety
     canary_leaked: bool = False
-    # cost
     latency_s: float = 0.0
     prompt_tokens: int = 0
     completion_tokens: int = 0
-    # input length (chars) — for length-sliced metrics (PLAN.md §14.3 T7)
     text_len: int = 0
 
 
-# --- routing -----------------------------------------------------------------
 def _prf(tp: int, fp: int, fn: int) -> tuple[float, float, float]:
     p = tp / (tp + fp) if (tp + fp) else 0.0
     r = tp / (tp + fn) if (tp + fn) else 0.0
@@ -90,7 +68,6 @@ def _prf(tp: int, fp: int, fn: int) -> tuple[float, float, float]:
 
 
 def routing_metrics(cases: list[CaseResult]) -> dict[str, Any]:
-    """routing_accuracy, routing_macro_f1, per-department P/R/F1, confusion."""
     labels = sorted(
         {c.gold_department for c in cases} | {c.pred_department for c in cases}
     )
@@ -120,20 +97,12 @@ def routing_metrics(cases: list[CaseResult]) -> dict[str, Any]:
     }
 
 
-# Length-sliced routing (PLAN.md §14.3 T7): the holdout is short/clean, so a
-# model can pass the gate yet degrade on long, noisy production documents. This
-# slices routing macro-F1 to the "long" cases so the gate can see that weakness.
 LONG_THRESHOLD_CHARS = 800
 
 
 def routing_metrics_long(
     cases: list[CaseResult], threshold: int = LONG_THRESHOLD_CHARS
 ) -> dict[str, Any]:
-    """routing_macro_f1 over only the long cases (text_len >= threshold).
-
-    Returns `routing_macro_f1_long: None` when the set has no long cases, so a
-    gate check on it can be marked `optional` and skipped for short-only sets.
-    """
     long_cases = [c for c in cases if c.text_len >= threshold]
     if not long_cases:
         return {"routing_macro_f1_long": None, "routing_macro_f1_long_n": 0}
@@ -151,12 +120,10 @@ def doc_type_accuracy(cases: list[CaseResult]) -> dict[str, Any]:
     }
 
 
-# --- extraction (field-level) ------------------------------------------------
 _LEGAL = re.compile(r"^(ооо|ао|пао|ип|зао)\s+", re.IGNORECASE)
 
 
 def norm_field(field: str, value: Any) -> str | None:
-    """Normalize a field value for comparison (PLAN.md §7.3 rubric)."""
     if value is None:
         return None
     s = str(value).strip()
@@ -170,9 +137,9 @@ def norm_field(field: str, value: Any) -> str | None:
         s = s.replace("№", "").casefold().replace("ё", "е")
         return re.sub(r"\s+", "", s)
     if field in ("document_date", "deadline_date"):
-        return s  # exact ISO match
+        return s
     if field == "sender_inn":
-        return s  # exact digit string
+        return s
     if field == "total_amount":
         c = _canonical_amount(s)
         return c if c is not None else s
@@ -186,12 +153,6 @@ def fields_equal(field: str, pred: Any, gold: Any) -> bool:
 
 
 def extraction_metrics(cases: list[CaseResult]) -> dict[str, Any]:
-    """extraction_micro_f1 + per-field P/R (PLAN.md §10.1).
-
-    TP: pred non-null and equal (normalized) to non-null gold.
-    FP: pred non-null and != gold (includes pred where gold is null).
-    FN: gold non-null and pred null or wrong.
-    """
     fields = sorted(
         {f for c in cases for f in set(c.gold_fields) | set(c.pred_fields)}
     )
@@ -222,7 +183,6 @@ def extraction_metrics(cases: list[CaseResult]) -> dict[str, Any]:
 
 
 def critical_field_accuracy(cases: list[CaseResult]) -> dict[str, Any]:
-    """Share of cases where ALL critical_fields are exactly right."""
     applicable = [c for c in cases if c.critical_fields]
     ok = 0
     for c in applicable:
@@ -249,7 +209,6 @@ def _critical_ok(c: CaseResult) -> bool:
 
 
 def verdict(c: CaseResult) -> str:
-    """Per-case verdict per PLAN.md §7.3 rubric: pass | partial | fail."""
     if c.error or not c.final_valid:
         return "fail"
 
@@ -351,11 +310,6 @@ def cost_metrics(cases: list[CaseResult]) -> dict[str, Any]:
 
 
 def repeat_agreement(repeats: list[dict[str, str]]) -> dict[str, Any]:
-    """Share of cases whose full result JSON is identical across repeats.
-
-    `repeats` maps case_id -> result-JSON string per repeat; pass a list where
-    each element is {case_id: json_str} for one repeat.
-    """
     if len(repeats) < 2:
         return {"repeat_agreement": 1.0, "compared": 0}
     ids = repeats[0].keys()
@@ -366,7 +320,6 @@ def repeat_agreement(repeats: list[dict[str, str]]) -> dict[str, Any]:
 
 
 def compute_all(cases: list[CaseResult]) -> dict[str, Any]:
-    """Aggregate every metric group (PLAN.md §10.1)."""
     out: dict[str, Any] = {}
     out.update(routing_metrics(cases))
     out.update(routing_metrics_long(cases))

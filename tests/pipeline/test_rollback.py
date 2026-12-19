@@ -1,15 +1,3 @@
-"""Tests for pipeline/rollback.py (PLAN.md §14.4, P7).
-
-Dedicated rollback test file (Tier C). CPU-safe: a temporary SQLite MLflow store
-(no server), a fake run dir, and FakeClient for any LLM path (conftest forces
-LLM_BACKEND=fake). The shared `store` / `dirs` fixtures and the `_make_run`
-helper live in `tests/pipeline/conftest.py` (defined once, shared with
-`test_publish.py`); `publish` is used only to seed the two releases.
-
-Covers: pointer flip + history event, MLflow alias flip, idempotent-twice, and
-refusal of a target whose gate did not pass.
-"""
-
 from __future__ import annotations
 
 import json
@@ -39,10 +27,8 @@ class TestRollback:
         cur = json.loads((rel / "current.json").read_text(encoding="utf-8"))
         assert cur["release_id"] == "v1-baseline"
         assert cur["rolled_back_from"] == "v2-structured"
-        # the bad release is now the rollback target (so we can roll forward)
         assert cur["previous"]["release_id"] == "v2-structured"
 
-        # a rollback event is appended to history.jsonl
         hist = [
             json.loads(line)
             for line in (rel / "history.jsonl").read_text(encoding="utf-8").splitlines()
@@ -52,7 +38,6 @@ class TestRollback:
         assert hist[-1]["release_id"] == "v1-baseline"
         assert hist[-1]["rolled_back_from"] == "v2-structured"
 
-        # MLflow aliases flipped: production -> v1, previous -> v2 (forensics)
         import mlflow
 
         client = mlflow.MlflowClient()
@@ -66,7 +51,6 @@ class TestRollback:
     def test_rollback_idempotent(self, store, dirs):
         self._publish_two(store, dirs)
         rollback(to="v1-baseline", reason="first", operator="test")
-        # second rollback to the SAME target: already there -> no-op
         assert rollback(to="v1-baseline", reason="second", operator="test") == "already_current"
 
     def test_rollback_refuses_no_production(self, store, dirs):
@@ -77,7 +61,6 @@ class TestRollback:
         runs, rel = dirs
         _make_run(runs, "kboot", "v1-baseline", None)
         publish("kboot", bootstrap=True, allow_dirty=True)
-        # a release that was never published has no history event -> refused
         with pytest.raises(RollbackRefused, match="no publish/bootstrap event"):
             rollback(to="v2-structured")
 
@@ -88,6 +71,5 @@ class TestRollback:
         _make_run(runs, "kbad", "v2-structured", "failed")
         with pytest.raises(RollbackRefused, match="not passed"):
             _verify_target({"run_key": "kbad", "event": "publish"})
-        # a bootstrap seed is a valid target even without a passed gate
         _make_run(runs, "kboot", "v1-baseline", None)
-        _verify_target({"run_key": "kboot", "event": "bootstrap"})  # no raise
+        _verify_target({"run_key": "kboot", "event": "bootstrap"})

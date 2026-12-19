@@ -1,5 +1,3 @@
-"""Tests for monitoring/feedback.py (PLAN.md §14.2 delayed-label accuracy)."""
-
 from __future__ import annotations
 
 import json

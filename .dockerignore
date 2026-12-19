@@ -1,4 +1,4 @@
-# Keep the build context small (PLAN.md §9.3). The Dockerfile copies only
+# Держим контекст сборки маленьким. Dockerfile копирует только
 # requirements.txt, app/, configs/, prompts/.
 .venv/
 .git/

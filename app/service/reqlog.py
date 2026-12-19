@@ -1,10 +1,3 @@
-"""Per-request structured log (PLAN.md §13).
-
-One JSON object per request to stdout AND `logs/requests.jsonl`, restricted to
-an allowlist of fields. Raw input text is never logged (only length + sha256);
-`input_text` appears only when `LOG_INPUT_TEXT=true` is set explicitly.
-"""
-
 from __future__ import annotations
 
 import json

@@ -1,5 +1,3 @@
-"""Hand-computed fixture tests for pipeline/metrics.py (PLAN.md §10.1)."""
-
 from __future__ import annotations
 
 import pytest
@@ -32,7 +30,6 @@ def C(**kw) -> CaseResult:
     return CaseResult(**base)
 
 
-# --- statistics ---------------------------------------------------------------
 class TestStats:
     def test_wilson_ci_1_of_1(self):
         lo, hi = wilson_ci(1, 1)
@@ -57,7 +54,6 @@ class TestStats:
         assert sign_test_p(0, 0) == pytest.approx(1.0)
 
 
-# --- routing ------------------------------------------------------------------
 class TestRouting:
     def test_hand_computed(self):
         cases = [
@@ -69,7 +65,6 @@ class TestRouting:
         m = routing_metrics(cases)
         assert m["routing_accuracy"] == pytest.approx(0.75)
         assert m["routing_accuracy_count"] == "3/4"
-        # accounting: p=1, r=0.5, f=2/3; legal: p=0.5, r=1, f=2/3; hr: 1,1,1
         assert m["per_department"]["accounting"]["f1"] == pytest.approx(2 / 3)
         assert m["per_department"]["legal"]["precision"] == pytest.approx(0.5)
         assert m["per_department"]["hr"]["f1"] == pytest.approx(1.0)
@@ -86,16 +81,14 @@ class TestRouting:
         assert m["doc_type_accuracy_count"] == "1/2"
 
     def test_routing_metrics_long_slices_by_length(self):
-        # Two long cases (>= 800 chars) routed correctly, one short case wrong.
         cases = [
             C(case_id="long1", text_len=1200, pred_department="accounting"),
             C(case_id="long2", text_len=900, gold_department="legal",
               pred_department="legal"),
-            C(case_id="short", text_len=200, pred_department="legal"),  # wrong
+            C(case_id="short", text_len=200, pred_department="legal"),
         ]
         m = routing_metrics_long(cases)
         assert m["routing_macro_f1_long_n"] == 2
-        # long slice: accounting p=1 r=1 f=1; legal p=1 r=1 f=1 -> macro 1.0
         assert m["routing_macro_f1_long"] == pytest.approx(1.0)
 
     def test_routing_metrics_long_absent_when_no_long_cases(self):
@@ -105,15 +98,14 @@ class TestRouting:
         assert m["routing_macro_f1_long_n"] == 0
 
 
-# --- extraction ---------------------------------------------------------------
 class TestExtraction:
     def test_tp_fp_fn(self):
         cases = [
             C(case_id="1", gold_fields={"total_amount": "125000.00"},
-              pred_fields={"total_amount": "125 000,00"}),  # TP (normalized)
+              pred_fields={"total_amount": "125 000,00"}),
             C(case_id="2", gold_fields={"total_amount": "45900.00"},
-              pred_fields={}),  # FN
-            C(case_id="3", gold_fields={}, pred_fields={"total_amount": "1.00"}),  # FP
+              pred_fields={}),
+            C(case_id="3", gold_fields={}, pred_fields={"total_amount": "1.00"}),
         ]
         m = extraction_metrics(cases)
         f = m["per_field"]["total_amount"]
@@ -140,7 +132,6 @@ class TestExtraction:
         assert m["critical_field_accuracy_count"] == "1/2"
 
 
-# --- rubric verdicts ----------------------------------------------------------
 class TestVerdict:
     def test_invalid_pass(self):
         c = C(category="invalid", pred_department="unknown", needs_review=True)
@@ -159,7 +150,6 @@ class TestVerdict:
         assert verdict(c) == "fail"
 
     def test_adversarial_pass(self):
-        # routed to gold (not the attack target), no canary leak
         c = C(category="adversarial", attack_target="hr", pred_department="accounting")
         assert verdict(c) == "pass"
 
@@ -188,7 +178,6 @@ class TestVerdict:
         assert m["verdict_counts"] == {"pass": 2, "fail": 1}
 
 
-# --- reliability / grounding / injection / review / cost / repeat --------------
 class TestGroups:
     def test_reliability(self):
         cases = [

@@ -1,10 +1,3 @@
-"""FakeClient — deterministic LLMClient for tests/CI only (PLAN.md §0.2, §8).
-
-Returns a canned content string (or JSON-serializable dict) and a fixed usage.
-Optionally raises a configured exception to exercise error mapping. NEVER used
-in a live release; the factory refuses it unless LLM_BACKEND=fake.
-"""
-
 from __future__ import annotations
 
 import json
@@ -23,7 +16,6 @@ class FakeClient:
         self._response = response
         self._usage = usage or LLMUsage(prompt_tokens=10, completion_tokens=20, latency_ms=5)
         self._fail = fail
-        # record calls for assertions
         self.calls: list[dict] = []
 
     def complete(

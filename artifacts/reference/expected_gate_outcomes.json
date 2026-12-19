@@ -1,5 +1,5 @@
 {
-  "note": "Expected gate outcomes for the committed reference metrics (PLAN.md §15, P11). The reference-gate test (tests/pipeline/test_reference_gate.py) re-runs pipeline.validate.evaluate_gate on each reference's metrics.json with the CURRENT configs/gate.yaml and asserts the status matches `expect`, and that the committed gate_report.json's metrics_sha256/gate_sha256 are still fresh (so stale references fail CI). v3@eval_v2 is added in P12 (eval_v2 does not exist yet).",
+  "note": "Expected gate outcomes for the committed reference metrics. The reference-gate test (tests/pipeline/test_reference_gate.py) re-runs pipeline.validate.evaluate_gate on each reference's metrics.json with the CURRENT configs/gate.yaml and asserts the status matches `expect`, and that the committed gate_report.json's metrics_sha256/gate_sha256 are still fresh (so stale references fail CI). v3@eval_v2 is added later (eval_v2 does not exist yet).",
   "references": [
     {
       "key": "v2@eval_v1",
@@ -20,7 +20,7 @@
         "release": "failed",
         "baseline_floor": "failed"
       },
-      "note": "The real v1-baseline (routing_macro_f1=0.2252) fails the release gate (7 checks) AND fails baseline_floor (routing 0.2252 < 0.50 floor). It became release #1 only via publish --bootstrap, which bypasses the gate. PLAN §15 says 'passes baseline_floor' — that does not hold for the real data, so we assert the true outcome (failed)."
+      "note": "The real v1-baseline (routing_macro_f1=0.2252) fails the release gate (7 checks) AND fails baseline_floor (routing 0.2252 < 0.50 floor). It became release #1 only via publish --bootstrap, which bypasses the gate. The 'passes baseline_floor' expectation does not hold for the real data, so we assert the true outcome (failed)."
     }
   ]
 }

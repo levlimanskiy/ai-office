@@ -1,42 +1,42 @@
-# UI Screenshots Checklist (A3)
+# Чек-лист UI-скриншотов
 
-> **A3 (feedback):** these are the UI screenshots **you** should take (the agent
-> cannot drive a browser). Save each under `docs/screenshots/` with the exact
-> filename below. The agent will reference them in `docs/evidence.md` and the
-> passport once they exist.
+> Эти UI-скриншоты нужно сделать **вручную** (автоматически браузер не
+> управляется). Сохраните каждый под `docs/screenshots/` с точным именем файла
+> ниже. Они будут прописаны в `docs/evidence.md` и в паспорте, как только
+> появятся.
 >
-> **When to take them:** after H10 (publish v3) and H11 (drift + rollback),
-> while MLflow and Airflow are still up. Take them on the **final** state
-> (v2 live, v3 rolled back) so the screenshots match the end state.
+> **Когда делать:** после публикации v3 и drift + отката, пока MLflow и Airflow
+> ещё работают. Делайте в **финальном** состоянии (v2 live, v3 откатан), чтобы
+> скриншоты соответствовали конечному состоянию.
 
 ## MLflow (http://localhost:5000)
 
-| # | What to capture | Filename | Notes |
+| # | Что снять | Имя файла | Примечание |
 |---|---|---|---|
-| 1 | MLflow runs list (experiment `intake-model-selection`) | `mlflow_runs.png` | show v1, v2, v3 runs with their metrics |
-| 2 | MLflow registry — model `intake-pipeline` versions + aliases | `mlflow_registry.png` | show `production` = v2-structured (mv5), `previous` = v2-structured (mv3) (after H14 re-publish) |
-| 3 | MLflow trace detail (one `/predict` request) | `mlflow_trace.png` | show the trace with release/prompt/schema versions |
+| 1 | Список MLflow runs (эксперимент `intake-model-selection`) | `mlflow_runs.png` | показать прогоны v1, v2, v3 с их метриками |
+| 2 | MLflow registry — версии модели `intake-pipeline` + алиасы | `mlflow_registry.png` | показать `production` = v2-structured (mv5), `previous` = v2-structured (mv3) (после ре-публикации) |
+| 3 | Детали MLflow trace (один запрос `/predict`) | `mlflow_trace.png` | показать trace с версиями release/prompt/schema |
 
 ## Airflow (http://localhost:8080)
 
-| # | What to capture | Filename | Notes |
+| # | Что снять | Имя файла | Примечание |
 |---|---|---|---|
-| 4 | Airflow DAG graph (the intake DAG) | `airflow_graph.png` | show the DAG structure (evaluate → validate → publish) |
-| 5 | Airflow runs list (success + blocked + rerun) | `airflow_runs.png` | show the three demo runs with their states |
-| 6 | Airflow blocked run detail (v3-fast on eval_v2) | `airflow_blocked.png` | show `validate` failed → `publish` is `upstream_failed` |
+| 4 | Граф Airflow DAG (intake DAG) | `airflow_graph.png` | показать структуру DAG (evaluate → validate → publish) |
+| 5 | Список Airflow runs (success + blocked + rerun) | `airflow_runs.png` | показать три демо-прогона с их состояниями |
+| 6 | Детали заблокированного Airflow run (v3-fast на eval_v2) | `airflow_blocked.png` | показать `validate` failed → `publish` = `upstream_failed` |
 
-## Service (http://localhost:8000)
+## Сервис (http://localhost:8000)
 
-| # | What to capture | Filename | Notes |
+| # | Что снять | Имя файла | Примечание |
 |---|---|---|---|
-| 7 | Service `/health` endpoint (v2 live) | `service_health.png` | show the service is healthy on v2 |
-| 8 | Service `/predict` response (one request) | `service_predict.png` | show a real prediction with the v2 release |
+| 7 | Эндпоинт `/health` сервиса (v2 live) | `service_health.png` | показать, что сервис healthy на v2 |
+| 8 | Ответ `/predict` сервиса (один запрос) | `service_predict.png` | показать реальный предсказание с v2-релизом |
 
-## Notes
+## Примечания
 
-- **Resolution:** 1920×1080 or higher; full-page if the content is long.
-- **No secrets:** make sure no API keys, tokens, or personal data are visible.
-- **Timestamps:** include the date/time in the screenshot (or note it in the
-  filename) so the evidence is dated.
-- **Final state:** take these after H12 (rollback) so the screenshots match the
-  end state (v2 live, v3 rolled back).
+- **Разрешение:** 1920×1080 или выше; full-page, если контент длинный.
+- **Без секретов:** убедитесь, что API-ключи, токены или личные данные не видны.
+- **Временные метки:** включите дату/время в скриншот (или укажите в имени
+  файла), чтобы доказательства были датированы.
+- **Финальное состояние:** делайте после отката, чтобы скриншоты соответствовали
+  конечному состоянию (v2 live, v3 откатан).

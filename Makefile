@@ -1,9 +1,8 @@
-# Makefile — single entry point for all commands (PLAN.md §16)
-# P1 provides: setup, preflight, test, lint.
-# P2 adds: gen-data, verify-data.
-# The remaining targets (eval, release, rollback, mlflow-up,
-# api-up, airflow-up, smoke, replay, monitor, ci-local, facts) are added as their
-# phases land (P3–P13).
+# Makefile — единая точка входа для всех команд.
+# Цели: setup, preflight, test, lint, gen-data, verify-data, ci-local,
+# mlflow-up/down, api-up, airflow-up, smoke, replay, monitor, facts,
+# release, rollback, serve и live-цели (live-probe, live-bakeoff,
+# live-ablation, live-eval).
 
 SHELL := /usr/bin/env bash
 UV ?= $(shell command -v uv 2>/dev/null || echo "$(HOME)/.local/bin/uv")
@@ -17,35 +16,35 @@ help:
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
 
 .PHONY: setup
-setup: ## Create the Python 3.12 venv and install dev requirements
+setup: ## Создать venv Python 3.12 и установить dev-зависимости
 	$(UV) venv --python 3.12 .venv
 	VIRTUAL_ENV=$$PWD/.venv $(UV) pip install -r requirements-dev.txt
 
 .PHONY: preflight
-preflight: ## Host preflight checks (PLAN.md P0)
+preflight: ## Preflight-проверки хоста
 	bash scripts/preflight.sh
 
 .PHONY: test
-test: ## Run the test suite (all LLM paths mocked)
+test: ## Запустить тесты (все LLM-пути замocked)
 	$(PY) -m pytest
 
 .PHONY: lint
-lint: ## Run ruff
+lint: ## Запустить ruff
 	$(RUFF) check .
 
 .PHONY: gen-data
-gen-data: ## Regenerate synthetic eval/dev datasets + manifest (deterministic, seed 42)
+gen-data: ## Пересоздать синтетические eval/dev-наборы + манифест (детерминированно, seed 42)
 	$(PY) scripts/gen_synthetic_docs.py
 
 .PHONY: verify-data
-verify-data: ## Dataset integrity checks (ids, enums, INNs, grounding, hashes)
+verify-data: ## Проверки целостности наборов (ids, enums, ИНН, grounding, хеши)
 	$(PY) pipeline/dataset.py --verify
 
-# P11: run the CI checks locally (PLAN.md §15). Same commands as .github/workflows/ci.yml:
-# a clean venv (ruff -> check_no_secrets -> dataset --verify -> pytest) plus a docker
-# build run with LLM_BACKEND=fake + smoke_test.sh. No Ollama, no GPU, no API keys.
+# Запуск CI-проверок локально. Те же команды, что в .github/workflows/ci.yml:
+# чистый venv (ruff -> check_no_secrets -> dataset --verify -> pytest) плюс
+# docker build с LLM_BACKEND=fake + smoke_test.sh. Без Ollama, без GPU, без API-ключей.
 .PHONY: ci-local
-ci-local: ## P11: run the CI checks locally (clean venv + docker build LLM_BACKEND=fake)
+ci-local: ## Запустить CI-проверки локально (чистый venv + docker build LLM_BACKEND=fake)
 	@set -e; \
 	TMP=$$(mktemp -d); trap 'rm -rf "$$TMP"' EXIT; \
 	echo "  clean venv: $$TMP/venv"; \
@@ -66,10 +65,10 @@ ci-local: ## P11: run the CI checks locally (clean venv + docker build LLM_BACKE
 	docker rm -f intake-smoke || true; \
 	echo "ci-local: PASS"
 
-# --- live targets (PLAN.md §0.2: refuse unless ALLOW_LIVE_LLM=1 + >=14 GB VRAM free) ---
+# --- live-цели (отказ, если не ALLOW_LIVE_LLM=1 + нет >=14 GB свободной VRAM) ---
 define LIVE_GUARD
 @if [ "$(ALLOW_LIVE_LLM)" != "1" ]; then \
-  echo "refusing: live target needs ALLOW_LIVE_LLM=1 (PLAN.md §0.2 — human handoff)"; \
+  echo "refusing: live target needs ALLOW_LIVE_LLM=1 in the operator's shell"; \
   exit 1; \
 fi
 FREE_MB=$$(nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits | head -1); \
@@ -80,35 +79,35 @@ fi
 endef
 
 .PHONY: live-probe
-live-probe: ## H2: schema-keyword probe + pure-JSON + chars/token per candidate (LIVE)
+live-probe: ## Пробоотбор schema-ключевых слов + чистый JSON + chars/token на кандидата (LIVE)
 	$(LIVE_GUARD)
 	$(PY) scripts/probe_ollama_schema.py
 
 .PHONY: mlflow-up
-mlflow-up: ## Start the MLflow tracking server (compose, 127.0.0.1:5000)
+mlflow-up: ## Запустить MLflow tracking-сервер (compose, 127.0.0.1:5000)
 	docker compose up -d mlflow
 
 .PHONY: mlflow-down
-mlflow-down: ## Stop the MLflow tracking server
+mlflow-down: ## Остановить MLflow tracking-сервер
 	docker compose down mlflow
 
 .PHONY: api-up
-api-up: ## Start the api service (compose, 127.0.0.1:8000)
+api-up: ## Запустить api-сервис (compose, 127.0.0.1:8000)
 	docker compose up -d api
 
 .PHONY: airflow-up
-airflow-up: ## Start the Airflow orchestrator (compose, orchestration profile)
+airflow-up: ## Запустить Airflow-оркестратор (compose, профиль orchestration)
 	docker compose --profile orchestration up -d airflow
 
 .PHONY: smoke
-smoke: ## Hit a RUNNING api service: /health, /version, one /predict
+smoke: ## Обойти РАБОТАЮЩИЙ api-сервис: /health, /version, один /predict
 	BASE_URL=http://127.0.0.1:8000 bash scripts/smoke_test.sh
 
-# H3: bake-off — baseline pipeline on dev_v1, one candidate at a time (VRAM exclusivity)
+# bake-off — baseline-пайплайн на dev_v1, по одному кандидату (эксклюзивность VRAM)
 BAKEOFF_MODELS ?= qwen2.5:14b gemma4:12b qwen2.5:7b
 
 .PHONY: live-bakeoff
-live-bakeoff: ## H3: run all candidates on dev_v1 into intake-model-selection (LIVE)
+live-bakeoff: ## Прогнать всех кандидатов на dev_v1 в intake-model-selection (LIVE)
 	$(LIVE_GUARD)
 	@for m in $(BAKEOFF_MODELS); do \
 	  echo "=== bake-off: $$m ==="; \
@@ -116,12 +115,12 @@ live-bakeoff: ## H3: run all candidates on dev_v1 into intake-model-selection (L
 	    --mlflow-uri "$${MLFLOW_TRACKING_URI:-http://127.0.0.1:5000}" || exit 1; \
 	done
 
-# H4: ablation ladder — 5 rungs, same model (qwen2.5:14b), dev_v1,
-# experiment intake-v2-ablation. Order matters: L0 -> L4.
+# ablation-лестница — 5 ступеней, одна модель (qwen2.5:14b), dev_v1,
+# эксперимент intake-v2-ablation. Порядок важен: L0 -> L4.
 ABLATION_RUNGS ?= v1-baseline v2-abl-prompt v2-abl-schema v2-abl-normalize v2-structured
 
 .PHONY: live-ablation
-live-ablation: ## H4: run the 5-rung ablation ladder on dev_v1 (LIVE)
+live-ablation: ## Прогнать ablation-лестницу из 5 ступеней на dev_v1 (LIVE)
 	$(LIVE_GUARD)
 	@for r in $(ABLATION_RUNGS); do \
 	  echo "=== ablation: $$r ==="; \
@@ -130,16 +129,16 @@ live-ablation: ## H4: run the 5-rung ablation ladder on dev_v1 (LIVE)
 	    --mlflow-uri "$${MLFLOW_TRACKING_URI:-http://127.0.0.1:5000}" || exit 1; \
 	done
 
-# P7: release DAG (prepare -> evaluate -> validate -> publish).
-# `evaluate` runs inference, so this is a LIVE target (human handoff H6).
-# If the run dir already exists, `evaluate` skips inference (idempotent), so the
-# tail (validate + publish) is CPU-only. Bootstrap seeds (v1) are published via
-# `pipeline/publish.py --bootstrap` directly (no gate), not through this target.
+# release DAG (prepare -> evaluate -> validate -> publish).
+# `evaluate` запускает инференс, поэтому это LIVE-цель (выполняется человеком).
+# Если run-каталог уже существует, `evaluate` пропускает инференс (идемпотентно),
+# поэтому хвост (validate + publish) — только CPU. Bootstrap-посев (v1) публикуется
+# напрямую через `pipeline/publish.py --bootstrap` (без gate), не через эту цель.
 RELEASE ?= v2-structured
 RELEASE_EVAL ?= eval_v1
 
 .PHONY: release
-release: ## P7: prepare -> evaluate -> validate -> publish (LIVE; evaluate runs inference)
+release: ## prepare -> evaluate -> validate -> publish (LIVE; evaluate запускает инференс)
 	$(LIVE_GUARD)
 	@KEY=$$($(PY) pipeline/prepare.py --release $(RELEASE) --eval $(RELEASE_EVAL) 2>/dev/null | tail -1); \
 	echo "  run_key: $$KEY"; \
@@ -151,59 +150,59 @@ release: ## P7: prepare -> evaluate -> validate -> publish (LIVE; evaluate runs 
 	$(PY) pipeline/publish.py --run-key "$$KEY" \
 	  --mlflow-uri "$${MLFLOW_TRACKING_URI:-http://127.0.0.1:5000}" || exit 1
 
-# P7: rollback (CPU half: MLflow alias flip + pointer rewrite + history event).
-# The Docker recreate + smoke test (runbook steps 4-6) is the H9 handoff.
+# rollback (CPU-часть: переключение MLflow-алиаса + переписывание указателя + событие в истории).
+# Docker recreate + smoke-тест (шаги 4-6 runbook) выполняется человеком.
 .PHONY: rollback
-rollback: ## P7: roll back production to the previous release (CPU half; smoke is H9)
+rollback: ## Откатить production на предыдущий релиз (CPU-часть; smoke — вручную)
 	$(PY) pipeline/rollback.py --reason "$(REASON)" --operator "$(OPERATOR)" \
 	  --mlflow-uri "$${MLFLOW_TRACKING_URI:-http://127.0.0.1:5000}"
 
-# P8: FastAPI service (PLAN.md §13). Serves the release from releases/current.json.
-# LLM_BACKEND=fake runs CPU-only (no Ollama); the live curl check (acceptance,
-# §16-P8) is a human handoff and needs ALLOW_LIVE_LLM=1 like the other live targets.
+# FastAPI-сервис. Отдаёт релиз из releases/current.json.
+# LLM_BACKEND=fake работает только на CPU (без Ollama); live curl-проверка
+# выполняется человеком и требует ALLOW_LIVE_LLM=1, как и другие live-цели.
 .PHONY: serve
-serve: ## P8: run the FastAPI service (LIVE unless LLM_BACKEND=fake)
+serve: ## Запустить FastAPI-сервис (LIVE, если не LLM_BACKEND=fake)
 	@if [ "$${LLM_BACKEND:-ollama}" != "fake" ] && [ "$(ALLOW_LIVE_LLM)" != "1" ]; then \
-	  echo "refusing: live serve needs ALLOW_LIVE_LLM=1 (PLAN.md §0.2 — human handoff)"; \
+	  echo "refusing: live serve needs ALLOW_LIVE_LLM=1 in the operator's shell"; \
 	  exit 1; \
 	fi
 	ALLOW_LIVE_LLM=1 LLM_BACKEND=$${LLM_BACKEND:-ollama} \
 	.venv/bin/uvicorn app.service.main:app --host 127.0.0.1 --port 8000
 
-# P12: monitoring + drift replay (PLAN.md §14.1, §14.3). Both are CPU-only:
-# `monitor` reads logs/requests.jsonl + the active release's eval metrics;
-# `replay` POSTs a dataset to a running service (LLM_BACKEND=fake is fine for a
-# smoke). The live T1'/T3/T4/T6 steps (replay against a real release, rollback
-# with docker recreate) are the H9 handoff.
+# мониторинг + drift replay. Оба — только CPU:
+# `monitor` читает logs/requests.jsonl + eval-метрики активного релиза;
+# `replay` шлёт POST-набор в работающий сервис (LLM_BACKEND=fake подходит для
+# smoke). Live-шаги (replay против реального релиза, rollback с docker recreate)
+# выполняются человеком.
 REPLAY_DATASET ?= eval/drift_v1.jsonl
 REPLAY_N ?= 40
 REPLAY_SEED ?= 11
 WINDOW ?= 50
 
 .PHONY: monitor
-monitor: ## P12: score the last N request-log records against the §14.2 signals
+monitor: ## Оценить последние N записей request-лога по сигналам
 	$(PY) -m monitoring.report --window $(WINDOW)
 
 .PHONY: replay
-replay: ## P12: replay a dataset against a running service (needs `make serve`)
+replay: ## Прогнать набор против работающего сервиса (нужен `make serve`)
 	$(PY) scripts/replay_traffic.py --dataset $(REPLAY_DATASET) --n $(REPLAY_N) --seed $(REPLAY_SEED)
 
-# P12: §14.5 cost & resources — generated from the committed eval artifacts
-# (not typed by hand). Reads artifacts/reference/<ref>/metrics.json + lineage.json.
+# cost & resources — генерируется из закоммиченных eval-артефактов
+# (не пишется вручную). Читает artifacts/reference/<ref>/metrics.json + lineage.json.
 RESOURCES_REF ?= v2@eval_v1
 
 .PHONY: facts
-facts: ## P12/P13: generate docs/resources.md (§14.5) + artifacts/passport_facts.json (P13)
+facts: ## Сгенерировать docs/resources.md + artifacts/passport_facts.json
 	$(PY) scripts/generate_resources.py --ref $(RESOURCES_REF)
 	$(PY) scripts/collect_facts.py
 
-# H5: final comparison — baseline + V2 on eval_v1 (--repeat 2), then the gate.
-# V2 is expected to PASS the release gate; the baseline is expected to FAIL it.
-# The gate result is reported, not a make error (a failed baseline is the point).
+# финальное сравнение — baseline + V2 на eval_v1 (--repeat 2), затем gate.
+# V2 ожидается PASS release gate; baseline — FAIL.
+# Результат gate отчитывается, а не роняет make (провал baseline — и есть цель).
 EVAL_RELEASES ?= v1-baseline v2-structured
 
 .PHONY: live-eval
-live-eval: ## H5: baseline + V2 on eval_v1 (--repeat 2) + gate (LIVE)
+live-eval: ## baseline + V2 на eval_v1 (--repeat 2) + gate (LIVE)
 	$(LIVE_GUARD)
 	@for r in $(EVAL_RELEASES); do \
 	  echo "=== live-eval: $$r ==="; \

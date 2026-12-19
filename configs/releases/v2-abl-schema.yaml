@@ -1,6 +1,6 @@
-# Ablation rung L2: L1 + schema V2 / rationale first (component f).
-# Adds the flat V2 schema with `rationale` first. Still no normalization,
-# budgeting, repair, or post-validation.
+# Ablation-ступень L2: L1 + схема V2 / rationale first (компонент f).
+# Добавлена плоская схема V2 с `rationale` в начале. Нормализация,
+# бюджетирование, repair и post-validation пока отсутствуют.
 release_id: v2-abl-schema
 pipeline: structured
 model:
@@ -41,4 +41,4 @@ components:
   schema_v2: true
   repair: false
   post_validation: false
-  review_aggregation: true   # (i) safety net: always on
+  review_aggregation: true   # (i) страховочный слой: всегда включён

@@ -1,15 +1,15 @@
-"""Rollback step (PLAN.md §14.4, P7): flip production back to a prior release.
+"""Шаг rollback: возвращает production на предыдущий релиз
 
-CPU half of the runbook: MLflow alias flip + `releases/current.json` pointer
-rewrite + `history.jsonl` event. The Docker recreate + smoke test (runbook
-steps 4-6) is the H9 handoff — this module does NOT touch Docker.
+CPU-часть runbook: переключение alias в MLflow + перезапись указателя
+releases/current.json + событие в history.jsonl. Docker recreate + smoke
+test — это live-шаг; этот модуль НЕ трогает Docker
 
-Alias semantics after a rollback (PLAN §14.4 step 2):
-  - `production` -> the release we rolled back to
-  - `previous`   -> the bad release (kept for forensics)
-  - the bad version is tagged `status=rolled_back`
+Семантика alias после rollback:
+  - production -> релиз, на который мы откатились
+  - previous   -> плохой релиз (оставлен для форензики)
+  - плохая версия получает тег status=rolled_back
 
-Idempotent: rolling back to a release that is already production is a no-op.
+Идемпотентен: откат на релиз, который уже production, — no-op
 """
 
 from __future__ import annotations
@@ -29,11 +29,10 @@ from pipeline.publish import REGISTERED_MODEL  # noqa: E402
 
 
 class RollbackRefused(Exception):
-    """Raised when rollback must refuse (no target, bad gate, missing version)."""
+    pass
 
 
 def _resolve_target(current: dict[str, Any], to: str | None) -> dict[str, Any]:
-    """Resolve the rollback target to {release_id, model_version, run_key, event}."""
     if to:
         rid = to
     else:
@@ -49,12 +48,11 @@ def _resolve_target(current: dict[str, Any], to: str | None) -> dict[str, Any]:
         "release_id": rid,
         "model_version": ev.get("model_version"),
         "run_key": ev.get("run_key"),
-        "event": ev.get("event"),  # "publish" | "bootstrap"
+        "event": ev.get("event"),
     }
 
 
 def _verify_target(target: dict[str, Any]) -> None:
-    """The target's run dir must exist; its gate must have passed (unless bootstrap)."""
     run_key = target.get("run_key")
     if not run_key:
         raise RollbackRefused("target has no run_key recorded in history")
@@ -63,7 +61,7 @@ def _verify_target(target: dict[str, Any]) -> None:
         raise RollbackRefused(f"target run dir not found: {run_dir}")
 
     if target.get("event") == "bootstrap":
-        return  # a bootstrap seed is a valid rollback target (no gate requirement)
+        return
 
     gr = run_dir / "gate_report.json"
     if not gr.is_file():
@@ -87,7 +85,6 @@ def rollback(
     operator: str = "agent",
     mlflow_uri: str | None = None,
 ) -> str:
-    """Roll back production to `to` (or the previous release). Returns a status string."""
     import mlflow
 
     current = R.load_current()
@@ -97,7 +94,6 @@ def rollback(
     target = _resolve_target(current, to)
     target_rid = target["release_id"]
 
-    # idempotency: already on the target?
     if current.get("release_id") == target_rid:
         print(f"[rollback] already on {target_rid} — no changes made")
         return "already_current"
@@ -114,13 +110,11 @@ def rollback(
         raise RollbackRefused("target has no model_version recorded in history")
     _verify_mlflow_version(client, target_version)
 
-    # alias flip (PLAN §14.4 step 2): production <- target, previous <- bad (forensics)
     client.set_registered_model_alias(REGISTERED_MODEL, "production", target_version)
     if bad_version is not None:
         client.set_registered_model_alias(REGISTERED_MODEL, "previous", bad_version)
         client.set_model_version_tag(REGISTERED_MODEL, bad_version, "status", "rolled_back")
 
-    # pointer rewrite: target becomes current; the bad release becomes `previous`
     new_previous = {
         "release_id": current.get("release_id"),
         "model_version": bad_version,

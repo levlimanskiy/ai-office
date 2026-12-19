@@ -1,5 +1,3 @@
-"""Tests for pipeline/lineage.py (PLAN.md §8.4)."""
-
 from __future__ import annotations
 
 import json

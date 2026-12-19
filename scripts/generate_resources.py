@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""generate_resources.py — write docs/resources.md from eval artifacts (PLAN.md §14.5).
+"""generate_resources.py — пишет docs/resources.md из eval-артефактов
 
-The §14.5 cost & resources doc is *generated*, not typed by hand: it reads the
-committed reference run's ``metrics.json`` + ``lineage.json`` and derives the
-per-document cost, throughput, queue policy, a capacity example, and an
-order-of-magnitude energy figure. Re-run with ``make facts`` after a new
-reference lands so the doc never drifts from the artifacts it describes.
+Документ «cost & resources» *генерируется*, а не пишется вручную: он читает
+metrics.json + lineage.json закоммиченного reference-прогона и выводит
+стоимость на документ, throughput, queue-политику, пример ёмкости и оценку
+энергии по порядку. Перезапускайте через make facts после нового
+reference, чтобы документ не отставал от артефактов, которые он описывает
 
-Data honesty: the reference run may be CPU (``lineage.gpu == null``). In that
-case VRAM peak and "GPU-seconds" are reported as *not measured (CPU run)*
-rather than invented. Throughput uses the median (p50) latency as the
-representative per-document latency and says so. No false monetary precision —
-subscription cost is zero and the energy figure is an order-of-magnitude bound.
+Честность данных: reference-прогон может быть CPU (lineage.gpu == null). В
+этом случае VRAM peak и «GPU-секунды» отчитываются как *не измерено (CPU
+прогон)*, а не выдумываются. Throughput использует медианную (p50) latency как
+представительную latency на документ и это указано. Без ложной денежной
+точности — подписка бесплатна, а оценка энергии — порядок по board power
 """
 
 from __future__ import annotations
@@ -25,11 +25,9 @@ REPO = Path(__file__).resolve().parent.parent
 REF_DIR = REPO / "artifacts" / "reference"
 OUT = REPO / "docs" / "resources.md"
 
-# Service config defaults (app/service/config.py) — quoted, not imported, so the
-# generator stays dependency-free and matches the committed config.
 LLM_MAX_QUEUE_WAIT_S = 20.0
 MAX_INPUT_CHARS = 30000
-BOARD_POWER_KW = 0.35  # ~0.35 kW board power, order-of-magnitude energy bound
+BOARD_POWER_KW = 0.35
 
 
 def _num(x: object) -> float | None:
@@ -51,7 +49,6 @@ def build(ref: str, metrics: dict, lineage: dict) -> str:
     gpu = lineage.get("gpu")
     is_gpu = gpu is not None
     if is_gpu and isinstance(gpu, dict):
-        # lineage.gpu is {"name", "driver_version", "memory_total"} (lineage.py)
         gpu_label = f"{gpu.get('name', 'GPU')} ({gpu.get('memory_total', '?')})"
     elif is_gpu:
         gpu_label = str(gpu)
@@ -63,29 +60,26 @@ def build(ref: str, metrics: dict, lineage: dict) -> str:
     in_tok = _num(metrics.get("mean_prompt_tokens"))
     out_tok = _num(metrics.get("mean_completion_tokens"))
     vram = _num(metrics.get("vram_peak_gb"))
-    n_docs = 20  # eval_v1 record count (the reference set)
+    n_docs = 20
 
-    # Representative per-document latency = median (p50). Labeled as such.
     rep_latency = lat_p50
-    throughput = (3600.0 / rep_latency) if rep_latency else None  # docs/hour, NUM_PARALLEL=1
+    throughput = (3600.0 / rep_latency) if rep_latency else None
 
-    # Capacity example: 1 000 documents/day.
     per_doc_s = rep_latency
     day_s = (per_doc_s * 1000) if per_doc_s else None
     day_min = (day_s / 60.0) if day_s else None
 
-    # Order-of-magnitude energy: 1 000 docs/day × per-doc-seconds × board power.
     day_kwh = (day_s * BOARD_POWER_KW / 3600.0) if day_s else None
 
     vram_source = metrics.get("vram_source")
     vram_line = (
         f"{vram:.2f} GB" + (f" (source: `{vram_source}`)" if vram_source else "")
         if vram is not None
-        else "not measured (CPU run — `lineage.gpu` is null)"
+        else "не измерено (CPU-прогон — `lineage.gpu` = null)"
     )
     gpu_s_line = (
-        f"{_fmt(rep_latency)} s/document" if is_gpu
-        else "n/a (CPU run — reported as CPU-seconds, not GPU-seconds)"
+        f"{_fmt(rep_latency)} s/документ" if is_gpu
+        else "n/a (CPU-прогон — отчитано как CPU-секунды, а не GPU-секунды)"
     )
 
     model = lineage.get("model_name", "n/a")
@@ -95,71 +89,72 @@ def build(ref: str, metrics: dict, lineage: dict) -> str:
 
     lines: list[str] = []
     a = lines.append
-    a("# Cost and resources (PLAN.md §14.5)")
+    a("# Стоимость и ресурсы")
     a("")
-    a("> **Generated file — do not edit by hand.** Produced by")
-    a("> `scripts/generate_resources.py` (run `make facts`) from the committed")
-    a(f"> reference run `{ref}` (`artifacts/reference/{ref}/`). Regenerate after a")
-    a("> new reference lands so this doc never drifts from the artifacts it describes.")
+    a("> **Генерируемый файл — не редактировать вручную.** Создаётся")
+    a("> `scripts/generate_resources.py` (запуск `make facts`) из закоммиченного")
+    a(f"> reference-прогона `{ref}` (`artifacts/reference/{ref}/`). Пересоздавайте после")
+    a("> нового reference, чтобы документ не отставал от описываемых артефактов.")
     a("")
-    a("## Environment")
+    a("## Окружение")
     a("")
-    a(f"- Model: **{model}** (Ollama {ollama})")
-    a(f"- Compute: **{gpu_label}**")
-    a(f"- Python {pyver}; sampling seed {seed} (temperature 0, top_k 1 — deterministic)")
-    a(f"- Reference set: `{ref}` ({n_docs} documents)")
+    a(f"- Модель: **{model}** (Ollama {ollama})")
+    a(f"- Вычисления: **{gpu_label}**")
+    a(f"- Python {pyver}; seed сэмплинга {seed} (temperature 0, top_k 1 — детерминированно)")
+    a(f"- Reference-набор: `{ref}` ({n_docs} документов)")
     a("")
-    a("## Per-document cost")
+    a("## Стоимость на документ")
     a("")
-    a("| Metric | Value |")
+    a("| Метрика | Значение |")
     a("|---|---|")
-    a(f"| Mean input tokens | {_fmt(in_tok, 0)} |")
-    a(f"| Mean output tokens | {_fmt(out_tok, 0)} |")
-    a(f"| Latency p50 (median) | {_fmt(lat_p50)} s |")
-    a(f"| Latency p95 | {_fmt(lat_p95)} s |")
+    a(f"| Средние входные токены | {_fmt(in_tok, 0)} |")
+    a(f"| Средние выходные токены | {_fmt(out_tok, 0)} |")
+    a(f"| Латентность p50 (медиана) | {_fmt(lat_p50)} s |")
+    a(f"| Латентность p95 | {_fmt(lat_p95)} s |")
     a(f"| VRAM peak | {vram_line} |")
-    a(f"| {('GPU' if is_gpu else 'CPU')}-seconds per document | {gpu_s_line} |")
+    a(f"| {('GPU' if is_gpu else 'CPU')}-секунды на документ | {gpu_s_line} |")
     a("")
-    a("## Throughput and queue policy")
+    a("## Throughput и queue-политика")
     a("")
-    a(f"- **Throughput at `NUM_PARALLEL=1`:** ≈ {_fmt(throughput, 1)} documents/hour")
-    a(f"  (= 3600 s / median latency {_fmt(lat_p50)} s). The service is single-flight")
-    a("  (`asyncio.Semaphore(1)` around the LLM call for VRAM exclusivity), so")
-    a("  throughput scales only by adding replicas, not by raising concurrency.")
-    a("- **Queue policy:** a request that cannot acquire the LLM slot within")
-    a(f"  `LLM_MAX_QUEUE_WAIT_S` = {LLM_MAX_QUEUE_WAIT_S:.0f} s gets `503 busy` with")
-    a("  `Retry-After: 1` (clients back off and retry).")
-    a(f"- **Input limit:** `MAX_INPUT_CHARS` = {MAX_INPUT_CHARS:,} chars (larger bodies")
-    a("  are rejected before the LLM call).")
+    a(f"- **Throughput при `NUM_PARALLEL=1`:** ≈ {_fmt(throughput, 1)} документов/час")
+    a(f"  (= 3600 s / медианная латентность {_fmt(lat_p50)} s). Сервис single-flight")
+    a("  (`asyncio.Semaphore(1)` вокруг LLM-вызова для эксклюзивности VRAM), поэтому")
+    a("  throughput растёт только добавлением реплик, а не повышением конкурентности.")
+    a("- **Queue-политика:** запрос, не получивший LLM-слот в пределах")
+    a(f"  `LLM_MAX_QUEUE_WAIT_S` = {LLM_MAX_QUEUE_WAIT_S:.0f} s, получает `503 busy` с")
+    a("  `Retry-After: 1` (клиенты откладываются и повторяют).")
+    a(f"- **Лимит входа:** `MAX_INPUT_CHARS` = {MAX_INPUT_CHARS:,} символов (большие тела")
+    a("  отклоняются до LLM-вызова).")
     a("")
-    a("## Capacity example")
+    a("## Пример ёмкости")
     a("")
     if day_min is not None:
-        a(f"- **1 000 documents/day** ≈ {_fmt(day_min, 1)} "
-          f"{('GPU' if is_gpu else 'CPU')}-minutes of model time")
-        a(f"  (1 000 × {_fmt(lat_p50)} s median latency).")
+        a(f"- **1 000 документов/день** ≈ {_fmt(day_min, 1)} "
+          f"{('GPU' if is_gpu else 'CPU')}-минут модельного времени")
+        a(f"  (1 000 × {_fmt(lat_p50)} s медианная латентность).")
         if day_kwh is not None:
-            a(f"- **Order-of-magnitude energy:** 1 000 docs/day ≈ "
-              f"{day_kwh:.2f} kWh/day at ~{BOARD_POWER_KW} kW board power "
-              f"(a bound, not a metered figure).")
+            a(f"- **Энергия по порядку:** 1 000 docs/день ≈ "
+              f"{day_kwh:.2f} kWh/день при ~{BOARD_POWER_KW} kW board power "
+              f"(верхняя оценка, а не счётчик).")
     else:
-        a("- Not computable (no latency in the reference metrics).")
+        a("- Не вычисляется (нет латентности в reference-метриках).")
     a("")
-    a("## Cost")
+    a("## Стоимость")
     a("")
-    a("- **Subscription cost: zero.** Local inference on owned hardware; there is no")
-    a("  per-token API bill. The only recurring cost is electricity, bounded above.")
-    a("- No false monetary precision is claimed: the energy figure is an")
-    a("  order-of-magnitude bound from board power, not a metered reading.")
+    a("- **Стоимость подписки: ноль.** Локальный инференс на своём железе;")
+    a("  per-token API-счёта нет. Единственная регулярная стоимость — электричество,")
+    a("  ограниченное сверху.")
+    a("- Ложная денежная точность не заявляется: оценка энергии —")
+    a("  верхняя оценка по board power, а не счётчик.")
     a("")
-    a("## Data honesty")
+    a("## Честность данных")
     a("")
-    a(f"- This reference run is **{gpu_label}**. "
-      + ("VRAM and GPU-seconds are reported from the run." if is_gpu
-         else "VRAM peak and GPU-seconds are therefore **not measured** and are "
-              "reported as such rather than invented."))
-    a("- Throughput uses the **median (p50)** latency as the representative")
-    a("  per-document latency; the p95 is reported separately for the tail.")
+    a(f"- Этот reference-прогон — **{gpu_label}**. "
+      + ("VRAM и GPU-секунды отчитаны из прогона." if is_gpu
+         else "VRAM peak и GPU-секунды поэтому **не измерены** и отчитываются "
+              "как таковые, а не выдумываются."))
+    a("- Throughput использует **медианную (p50)** латентность как")
+    a("  представительную на документ; p95 отчитывается отдельно для хвоста.")
     a("")
     return "\n".join(lines) + "\n"
 

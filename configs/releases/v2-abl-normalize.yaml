@@ -1,6 +1,6 @@
-# Ablation rung L3: L2 + normalization / budgeting (components a-d).
-# Adds text normalization, precheck, injection scan, and context budgeting.
-# Still no repair or post-validation.
+# Ablation-ступень L3: L2 + нормализация / бюджетирование (компоненты a-d).
+# Добавлены нормализация текста, precheck, injection scan и контекстное
+# бюджетирование. Repair и post-validation пока отсутствуют.
 release_id: v2-abl-normalize
 pipeline: structured
 model:
@@ -41,4 +41,4 @@ components:
   schema_v2: true
   repair: false
   post_validation: false
-  review_aggregation: true   # (i) safety net: always on
+  review_aggregation: true   # (i) страховочный слой: всегда включён

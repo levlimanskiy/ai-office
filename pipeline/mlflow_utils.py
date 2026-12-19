@@ -1,9 +1,3 @@
-"""MLflow helpers (PLAN.md §11): params, metrics, tags, artifacts, run naming.
-
-Experiments: `intake-model-selection` (P4), `intake-release` (P6), `intake-drift` (P12).
-Run name: `<release_id>__<eval_version>__<run_key>`.
-"""
-
 from __future__ import annotations
 
 import json
@@ -16,7 +10,6 @@ EXPERIMENTS = ("intake-model-selection", "intake-release", "intake-drift")
 
 
 def _flatten_metrics(metrics: dict[str, Any], prefix: str = "") -> dict[str, float]:
-    """Flatten nested metric dicts into MLflow-safe scalar metric names."""
     out: dict[str, float] = {}
     for k, v in metrics.items():
         name = f"{prefix}{k}"
@@ -50,7 +43,6 @@ def log_run(
     rerun_of: str | None = None,
     mlflow_uri: str | None = None,
 ) -> str:
-    """Log one evaluate run to MLflow. Returns the MLflow run id."""
     if mlflow_uri:
         mlflow.set_tracking_uri(mlflow_uri)
     mlflow.set_experiment(experiment)
@@ -60,7 +52,6 @@ def log_run(
     from app.core.schemas import LLMOutputV1, llm_json_schema
 
     with mlflow.start_run(run_name=f"{cfg['release_id']}__{eval_version}__{key}") as run:
-        # --- params -----------------------------------------------------------
         mlflow.log_param("model_name", model_name)
         mlflow.log_param("pipeline", cfg.get("pipeline"))
         mlflow.log_param("prompt_version", cfg["prompt"]["version"])
@@ -72,18 +63,16 @@ def log_run(
             mlflow.log_param(f"input.{k}", v)
         mlflow.log_param("repair.max_retries", cfg.get("repair", {}).get("max_retries", 0))
 
-        # --- metrics ----------------------------------------------------------
         flat = _flatten_metrics(metrics)
         for name, value in flat.items():
             mlflow.log_metric(name, value)
 
-        # --- tags (lineage, §8.4 / §11) ---------------------------------------
         tag_map = {
             "release_id": cfg["release_id"],
             "run_key": key,
             "eval_version": eval_version,
             "git_sha": lin.get("git_sha"),
-            "git_dirty": "false",  # no git repo; content hash used instead
+            "git_dirty": "false",
             "code_sha256": lin.get("code_sha256"),
             "eval_sha256": lin.get("eval_sha256"),
             "dev_sha256": lin.get("dev_sha256"),
@@ -104,7 +93,6 @@ def log_run(
             if v is not None:
                 mlflow.set_tag(k, str(v))
 
-        # --- artifacts ---------------------------------------------------------
         schema_path = run_dir / "schema.json"
         if not schema_path.exists():
             schema_path.write_text(

@@ -1,56 +1,57 @@
-# Cost and resources (PLAN.md §14.5)
+# Стоимость и ресурсы
 
-> **Generated file — do not edit by hand.** Produced by
-> `scripts/generate_resources.py` (run `make facts`) from the committed
-> reference run `v2@eval_v1` (`artifacts/reference/v2@eval_v1/`). Regenerate after a
-> new reference lands so this doc never drifts from the artifacts it describes.
+> **Генерируемый файл — не редактировать вручную.** Создаётся
+> `scripts/generate_resources.py` (запуск `make facts`) из закоммиченного
+> reference-прогона `v2@eval_v1` (`artifacts/reference/v2@eval_v1/`). Пересоздавайте после
+> нового reference, чтобы документ не отставал от описываемых артефактов.
 
-## Environment
+## Окружение
 
-- Model: **qwen2.5:14b** (Ollama 0.40.19)
-- Compute: **NVIDIA GeForce RTX 3090 (24576 MiB)**
-- Python 3.12.16; sampling seed 42 (temperature 0, top_k 1 — deterministic)
-- Reference set: `v2@eval_v1` (20 documents)
+- Модель: **qwen2.5:14b** (Ollama 0.40.19)
+- Вычисления: **NVIDIA GeForce RTX 3090 (24576 MiB)**
+- Python 3.12.16; seed сэмплинга 42 (temperature 0, top_k 1 — детерминированно)
+- Reference-набор: `v2@eval_v1` (20 документов)
 
-## Per-document cost
+## Стоимость на документ
 
-| Metric | Value |
+| Метрика | Значение |
 |---|---|
-| Mean input tokens | 2345 |
-| Mean output tokens | 103 |
-| Latency p50 (median) | 1.71 s |
-| Latency p95 | 2.43 s |
+| Средние входные токены | 2345 |
+| Средние выходные токены | 103 |
+| Латентность p50 (медиана) | 1.71 s |
+| Латентность p95 | 2.43 s |
 | VRAM peak | 9.36 GB |
-| GPU-seconds per document | 1.71 s/document |
+| GPU-секунды на документ | 1.71 s/документ |
 
-## Throughput and queue policy
+## Throughput и queue-политика
 
-- **Throughput at `NUM_PARALLEL=1`:** ≈ 2103.3 documents/hour
-  (= 3600 s / median latency 1.71 s). The service is single-flight
-  (`asyncio.Semaphore(1)` around the LLM call for VRAM exclusivity), so
-  throughput scales only by adding replicas, not by raising concurrency.
-- **Queue policy:** a request that cannot acquire the LLM slot within
-  `LLM_MAX_QUEUE_WAIT_S` = 20 s gets `503 busy` with
-  `Retry-After: 1` (clients back off and retry).
-- **Input limit:** `MAX_INPUT_CHARS` = 30,000 chars (larger bodies
-  are rejected before the LLM call).
+- **Throughput при `NUM_PARALLEL=1`:** ≈ 2103.3 документов/час
+  (= 3600 s / медианная латентность 1.71 s). Сервис single-flight
+  (`asyncio.Semaphore(1)` вокруг LLM-вызова для эксклюзивности VRAM), поэтому
+  throughput растёт только добавлением реплик, а не повышением конкурентности.
+- **Queue-политика:** запрос, не получивший LLM-слот в пределах
+  `LLM_MAX_QUEUE_WAIT_S` = 20 s, получает `503 busy` с
+  `Retry-After: 1` (клиенты откладываются и повторяют).
+- **Лимит входа:** `MAX_INPUT_CHARS` = 30,000 символов (большие тела
+  отклоняются до LLM-вызова).
 
-## Capacity example
+## Пример ёмкости
 
-- **1 000 documents/day** ≈ 28.5 GPU-minutes of model time
-  (1 000 × 1.71 s median latency).
-- **Order-of-magnitude energy:** 1 000 docs/day ≈ 0.17 kWh/day at ~0.35 kW board power (a bound, not a metered figure).
+- **1 000 документов/день** ≈ 28.5 GPU-минут модельного времени
+  (1 000 × 1.71 s медианная латентность).
+- **Энергия по порядку:** 1 000 docs/день ≈ 0.17 kWh/день при ~0.35 kW board power (верхняя оценка, а не счётчик).
 
-## Cost
+## Стоимость
 
-- **Subscription cost: zero.** Local inference on owned hardware; there is no
-  per-token API bill. The only recurring cost is electricity, bounded above.
-- No false monetary precision is claimed: the energy figure is an
-  order-of-magnitude bound from board power, not a metered reading.
+- **Стоимость подписки: ноль.** Локальный инференс на своём железе;
+  per-token API-счёта нет. Единственная регулярная стоимость — электричество,
+  ограниченное сверху.
+- Ложная денежная точность не заявляется: оценка энергии —
+  верхняя оценка по board power, а не счётчик.
 
-## Data honesty
+## Честность данных
 
-- This reference run is **NVIDIA GeForce RTX 3090 (24576 MiB)**. VRAM and GPU-seconds are reported from the run.
-- Throughput uses the **median (p50)** latency as the representative
-  per-document latency; the p95 is reported separately for the tail.
+- Этот reference-прогон — **NVIDIA GeForce RTX 3090 (24576 MiB)**. VRAM и GPU-секунды отчитаны из прогона.
+- Throughput использует **медианную (p50)** латентность как
+  представительную на документ; p95 отчитывается отдельно для хвоста.
 

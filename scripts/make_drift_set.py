@@ -1,25 +1,27 @@
 #!/usr/bin/env python3
-"""make_drift_set.py — P12 drift + post-incident eval set generator (PLAN.md §14.3).
+"""make_drift_set.py — генератор drift + post-incident eval-наборов
 
-Deterministic (default seed 11). Builds two standalone scenario sets from the
-same base templates as gen_synthetic_docs.py:
+Детерминированно (seed по умолчанию 11). Собирает два автономных сценарных
+набора из тех же базовых шаблонов, что и gen_synthetic_docs.py:
 
-  eval/drift_v1.jsonl  40 records for the T3 replay (PLAN §14.3):
-    - 16 long_tail     annex pages + repeated headers/footers, key facts (totals,
-                       signatures) pushed to the tail            (~40%)
-    - 16 noisy_ocr     aggressive OCR degradation (O<->0, З<->3, l<->1<->І, ё->е,
-                       mid-word line breaks, missing spaces, page-number lines) (~40%)
-    -  8 new_template  Fwd:/Re: email chains wrapping the document              (~20%)
+  eval/drift_v1.jsonl  40 записей для replay:
+    - 16 long_tail     страницы приложений + повторяющиеся шапки/подвалы,
+                       ключевые факты (итого, подписи) сдвинуты в хвост   (~40%)
+    - 16 noisy_ocr     агрессивная деградация OCR (O<->0, З<->3, l<->1<->І, ё->е,
+                       разрывы слов в середине строки, потерянные пробелы,
+                       строки с номером страницы)                          (~40%)
+    -  8 new_template  цепочки писем Fwd:/Re: вокруг документа            (~20%)
 
-  eval/eval_v2.jsonl   eval_v1 (20) + 6 long/noisy cases added by the INC-001
-                       postmortem (T7): 3 long_tail + 3 noisy_ocr.
+  eval/eval_v2.jsonl   eval_v1 (20) + 6 long/noisy кейсов, добавленных
+                       postmortem INC-001: 3 long_tail + 3 noisy_ocr
 
-Gold labels are inherited from the clean source document, so both sets are
-labeled by construction. Neither set is part of the frozen `FILES` checked by
-`pipeline.dataset --verify`; they are scenario sets used by the T3 replay and
-the T5/T7 target-validation evals (added to pipeline.evaluate EVALS).
+Gold-метки наследуются от чистого исходного документа, поэтому оба набора
+помечены по построению. Ни один набор не входит в замороженные FILES,
+которые проверяет pipeline.dataset --verify; это сценарные наборы,
+используемые replay и target-validation eval (добавлены в EVALS
+pipeline.evaluate)
 
-Usage:  .venv/bin/python scripts/make_drift_set.py [--seed 11]
+Использование:  .venv/bin/python scripts/make_drift_set.py [--seed 11]
 """
 
 from __future__ import annotations
@@ -39,10 +41,8 @@ import gen_synthetic_docs as gen  # noqa: E402
 EVAL = REPO / "eval"
 
 
-# --- drift transformations ---------------------------------------------------
 
 def make_long_tail(base_text: str, rng: random.Random) -> str:
-    """Annex pages + repeated headers/footers; key facts pushed to the tail."""
     lines = base_text.split("\n")
     header = lines[0]
     facts = lines[1:]
@@ -77,9 +77,6 @@ def make_long_tail(base_text: str, rng: random.Random) -> str:
 
 
 def ocr_noise_severe(text: str, rng: random.Random, severity: float = 0.5) -> str:
-    """Aggressive OCR degradation (PLAN §14.3). Digits are only homoglyph-swapped
-    (O<->0, З<->3, l<->1<->І) so the gold INN/amounts stay recoverable by the
-    model's §7.3 normalization; gold labels are unchanged."""
     subs = {"0": "O", "O": "0", "1": "l", "l": "1", "І": "1", "З": "3", "3": "З", "ё": "е"}
     out = []
     for ch in text:
@@ -87,11 +84,10 @@ def ocr_noise_severe(text: str, rng: random.Random, severity: float = 0.5) -> st
         if ch in subs and r < severity * 0.35:
             out.append(subs[ch])
         elif not ch.isdigit() and not ch.isspace() and r < severity * 0.04:
-            continue  # dropped letter
+            continue
         else:
             out.append(ch)
     result = "".join(out)
-    # mid-word line breaks
     broken = []
     for w in result.split(" "):
         if len(w) > 6 and rng.random() < severity * 0.25:
@@ -100,20 +96,17 @@ def ocr_noise_severe(text: str, rng: random.Random, severity: float = 0.5) -> st
         else:
             broken.append(w)
     result = " ".join(broken)
-    # missing space
     if rng.random() < severity * 0.3:
         spaces = [i for i, c in enumerate(result) if c == " "]
         if spaces:
             i = rng.choice(spaces)
             result = result[:i] + result[i + 1:]
-    # page-number line
     if rng.random() < severity * 0.5:
         result += f"\n- {rng.randint(2, 9)} -"
     return result
 
 
 def make_fwd_re(base_text: str, rng: random.Random) -> str:
-    """Wrap the document in a Fwd:/Re: email chain (new template, PLAN §14.3)."""
     senders = ["Иванов А.П.", "Петрова М.С.", "Сидоров К.В."]
     sender = rng.choice(senders)
     n_fwd = rng.randint(1, 3)
@@ -130,7 +123,6 @@ def make_fwd_re(base_text: str, rng: random.Random) -> str:
     return "\n".join(out)
 
 
-# --- set builders ------------------------------------------------------------
 
 def build_drift_v1(seed: int) -> list[dict]:
     records: list[dict] = []
@@ -159,7 +151,6 @@ def build_drift_v1(seed: int) -> list[dict]:
 
 
 def build_eval_v2(seed: int) -> list[dict]:
-    """eval_v1 (20) + 6 long/noisy cases added by the INC-001 postmortem (T7)."""
     eval_v1_path = EVAL / "eval_v1.jsonl"
     if not eval_v1_path.is_file():
         raise SystemExit(f"missing {eval_v1_path} — run gen_synthetic_docs.py first")
@@ -197,7 +188,6 @@ def main() -> None:
     gen.write_jsonl(EVAL / "drift_v1.jsonl", drift)
     gen.write_jsonl(EVAL / "eval_v2.jsonl", eval_v2)
 
-    # track the scenario sets in the manifest (NOT in FILES, so --verify skips them)
     manifest_path = EVAL / "manifest.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     manifest["scenario_sets"] = {

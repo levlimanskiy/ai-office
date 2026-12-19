@@ -1,4 +1,4 @@
-# Monitoring thresholds (PLAN.md §14.2). Rolling window = 50 requests.
+# Monitoring thresholds. Rolling window = 50 requests.
 #
 # Each signal carries a `warn` and a `critical` threshold. A signal's status is
 #   ok        -> value within the warn band

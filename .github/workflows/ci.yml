@@ -5,7 +5,7 @@ on:
     branches: [main]
   pull_request:
 
-# PLAN.md §15 — CI must run without GPU, model download, or API keys.
+# CI must run without GPU, model download, or API keys.
 #   checks:      ruff -> check_no_secrets -> dataset --verify -> pytest
 #                (all LLM paths via FakeClient; includes the reference-gate test)
 #   docker-smoke: build the service image, run with LLM_BACKEND=fake, smoke_test.sh
@@ -30,7 +30,7 @@ jobs:
         run: python scripts/check_no_secrets.py
       - name: Dataset integrity (hashes vs eval/manifest.json)
         run: python -m pipeline.dataset --verify
-      - name: Eval leakage check (hash overlap vs few-shot; B5)
+      - name: Eval leakage check (hash overlap vs few-shot)
         run: python scripts/check_eval_leakage.py
       - name: Tests (all LLM paths mocked; includes reference-gate test)
         run: python -m pytest -q

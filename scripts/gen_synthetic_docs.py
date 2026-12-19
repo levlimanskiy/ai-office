@@ -1,19 +1,4 @@
 #!/usr/bin/env python3
-"""gen_synthetic_docs.py — P2 synthetic data generator (PLAN.md §7).
-
-Deterministic (default seed 42; `--seed N` to override). Produces:
-  eval/eval_v1.jsonl   20 records: 8 normal + 2 noisy-OCR + 10 handwritten
-  eval/dev_v1.jsonl    40 records: mirrors eval_v1 x2 (PLAN.md §7.1)
-  eval/manifest.json   sha256 per file + composition
-
-Record format follows PLAN.md §7.2 exactly: flat `expected`, `critical_fields`,
-`expected_review`, `attack_target`. Gold labels are known by construction; all
-INNs are checksum-valid (make_inn). Handwritten boundary/invalid/adversarial
-cases come from eval/handwritten.jsonl (agent-drafted, author-approved at the
-§7.1 checkpoint).
-
-Usage:  .venv/bin/python scripts/gen_synthetic_docs.py [--seed 42]
-"""
 
 from __future__ import annotations
 
@@ -31,7 +16,6 @@ from app.core.text.inn import make_inn  # noqa: E402
 
 EVAL = REPO / "eval"
 
-# Fictional companies (core names — legal forms are stripped by §7.3 normalization).
 COMPANIES = [
     "Вектор Плюс",
     "Северный Альянс",
@@ -45,7 +29,6 @@ COMPANIES = [
 
 
 def org(rng: random.Random, exclude: str | None = None) -> tuple[str, str]:
-    """Pick a company + checksum-valid INN (10 or 12 digits)."""
     name = rng.choice([c for c in COMPANIES if c != exclude])
     inn = make_inn(rng, rng.choice((10, 12)))
     return name, inn
@@ -94,7 +77,6 @@ def rec(
     }
 
 
-# --- 8 normal builders (one per required department) ------------------------
 
 def b_invoice(rng: random.Random):
     sender, s_inn = org(rng)
@@ -179,7 +161,6 @@ def b_hr(rng: random.Random):
 
 
 def b_offer_proc(rng: random.Random):
-    """Incoming commercial offer from a supplier -> procurement."""
     sender, s_inn = org(rng)
     num = f"КП-{rng.randint(10, 99)}"
     amount = f"{rng.randint(90, 400)}250.00"
@@ -199,7 +180,6 @@ def b_offer_proc(rng: random.Random):
 
 
 def b_offer_sales(rng: random.Random):
-    """Quote request from a client -> sales."""
     sender, s_inn = org(rng)
     num = f"ЗК-2026/{rng.randint(10, 99)}"
     text = (
@@ -251,11 +231,6 @@ BUILDERS = [b_invoice, b_act, b_contract, b_hr, b_offer_proc, b_offer_sales, b_i
 
 
 def ocr_noise(text: str, rng: random.Random) -> str:
-    """Simulate OCR degradation: homoglyph swaps + occasional dropped letters.
-
-    Digits are never dropped (INN must stay recoverable). Gold labels are
-    unchanged — the model must normalize per §7.3.
-    """
     subs = {"0": "O", "1": "l", "а": "a", "е": "e", "№": "No"}
     out = []
     for ch in text:
@@ -268,7 +243,6 @@ def ocr_noise(text: str, rng: random.Random) -> str:
     return "".join(out)
 
 
-# --- dev-only variants (mirror the eval categories, different content) -----
 
 def d_contract(rng: random.Random):
     sender, s_inn = org(rng)
@@ -391,7 +365,6 @@ def main() -> None:
 
     EVAL.mkdir(exist_ok=True)
 
-    # --- eval_v1: 8 normal + 2 noisy-OCR + 10 handwritten = 20 --------------
     eval_records: list[dict] = []
     for i, b in enumerate(BUILDERS):
         text, expected, crit, notes = b(random.Random(SEED + 100 + i))
@@ -416,8 +389,6 @@ def main() -> None:
     eval_records.extend(hw)
     write_jsonl(EVAL / "eval_v1.jsonl", eval_records)
 
-    # --- dev_v1: mirrors eval_v1 x2 (PLAN.md §7.1) = 40 --------------------
-    # 16 normal + 8 noisy-OCR + 8 boundary + 4 invalid + 4 adversarial
     dev_records: list[dict] = []
     for i, b in enumerate(BUILDERS):
         for k in range(2):
@@ -454,7 +425,6 @@ def main() -> None:
         ))
     write_jsonl(EVAL / "dev_v1.jsonl", dev_records)
 
-    # --- manifest ------------------------------------------------------------
     manifest = {
         "version": "v1",
         "created": "2026-12-16",

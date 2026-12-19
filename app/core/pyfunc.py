@@ -1,15 +1,3 @@
-"""MLflow pyfunc release bundle (PLAN.md §11, P7).
-
-`IntakePyfunc` is the `python_model` logged with `mlflow.pyfunc.log_model`. It
-carries the release config + prompts + schema + taxonomy as artifacts; on load it
-builds the real pipeline, so a logged version is self-contained and testable with
-`FakeClient` (no Ollama, no GPU).
-
-The pipeline's `prompt_dir` is a CWD-relative path in the release config; when the
-bundle is loaded from MLflow the prompts live in the bundle's artifact dir, so
-`predict` overrides `prompt.dir` to point there.
-"""
-
 from __future__ import annotations
 
 import copy
@@ -46,14 +34,12 @@ def _build_client(cfg: dict[str, Any]) -> LLMClient:
 
 
 class IntakePyfunc(_pyfunc.PythonModel):
-    """A logged release: config + prompts + schema + taxonomy -> runnable pipeline."""
 
     def __init__(self, release_config: dict[str, Any] | None = None) -> None:
         super().__init__()
         self._cfg = release_config
         self._prompt_dir: Path | None = None
 
-    # -- mlflow.pyfunc.PythonModel interface -----------------------------------
     def load_context(self, context: Any) -> None:
         artifacts = getattr(context, "artifacts", None) or {}
         if self._cfg is None and ARTIFACT_CONFIG in artifacts:
@@ -80,9 +66,7 @@ class IntakePyfunc(_pyfunc.PythonModel):
             "review_reasons": [r.value for r in result.review_reasons],
         }
 
-    # -- direct (non-MLflow) use, e.g. tests -----------------------------------
     def run(self, text: str) -> dict[str, Any]:
-        """Build the pipeline and run one document without an MLflow context."""
         if self._cfg is None:
             raise ValueError("IntakePyfunc.run called with no release config")
         return self.predict(None, text)

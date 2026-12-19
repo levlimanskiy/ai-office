@@ -1,12 +1,3 @@
-"""Shared fixtures for the pipeline publish/rollback tests (PLAN.md P7).
-
-CPU-safe: a temporary SQLite MLflow store (no server) and a temp release tree
-(not the real `releases/`). `store` and `dirs` are pytest fixtures (auto-
-discovered here, so test modules use them without importing); `_make_run` and
-the `METRICS` / `GATE` constants are plain objects imported by the test modules
-that build fake run dirs.
-"""
-
 from __future__ import annotations
 
 import json
@@ -31,7 +22,6 @@ METRICS = {
 
 @pytest.fixture
 def store(tmp_path, monkeypatch):
-    """Isolated SQLite MLflow store + artifact dir (no server, no repo pollution)."""
     db = tmp_path / "mlflow.db"
     artifacts = tmp_path / "mlartifacts"
     monkeypatch.setenv("MLFLOW_TRACKING_URI", f"sqlite:///{db}")
@@ -41,7 +31,6 @@ def store(tmp_path, monkeypatch):
 
 @pytest.fixture
 def dirs(tmp_path, monkeypatch):
-    """Point the release-record helpers at a temp tree (not the real releases/)."""
     runs = tmp_path / "runs"
     rel = tmp_path / "releases"
     runs.mkdir()

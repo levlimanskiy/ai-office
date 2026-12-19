@@ -1,5 +1,5 @@
 {
-  "gate_yaml_sha256": "19e61ebab42fbb7e345d81295e6202d944f05c0f44073b647bd7da2853d7f2a2",
+  "gate_yaml_sha256": "20be3723987481a7552dcf9f7374774ef894f227811ada678b5890ee6e071bc1",
   "date": "2026-12-18",
   "adr": "ADR-002",
   "note": "Freeze evidence for configs/gate.yaml (sha256 of the file bytes). Changing the gate requires updating this hash AND an ADR-002 amendment (docs/decisions/ADR-002-gate-thresholds.md)."

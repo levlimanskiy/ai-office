@@ -1,11 +1,11 @@
-"""monitoring/feedback.py — delayed-label routing accuracy (PLAN.md §14.2).
+"""monitoring/feedback.py — точность маршрутизации по отложенным меткам
 
-Clerks who re-route a document call `POST /feedback {request_id,
-correct_department}`; the entry is appended to `logs/feedback.jsonl`. This
-module joins those labels onto `logs/requests.jsonl` by `request_id` and
-computes rolling routing accuracy. The signal is only active once >= min_labels
-(30) labels are present; before that it reports `insufficient` (the unlabeled
-signals are the early-warning layer — see README §14.2).
+Сотрудники, перенаправляющие документ, вызывают POST /feedback {request_id,
+correct_department}; запись дописывается в logs/feedback.jsonl. Этот модуль
+присоединяет эти метки к logs/requests.jsonl по request_id и считает
+скользящую точность маршрутизации. Сигнал активен, только когда меток >= min_labels
+(30); до этого он отчитывается insufficient (непомеченные сигналы — слой
+раннего предупреждения)
 """
 
 from __future__ import annotations
@@ -26,7 +26,6 @@ def _load_jsonl(path: Path) -> list[dict]:
 def routing_accuracy(
     requests_path: Path, feedback_path: Path, min_labels: int = 30
 ) -> dict[str, Any]:
-    """Join feedback labels onto requests and compute routing accuracy."""
     requests = {
         r["request_id"]: r for r in _load_jsonl(requests_path) if r.get("request_id")
     }
@@ -52,7 +51,6 @@ def routing_accuracy(
 def evaluate(
     requests_path: Path, feedback_path: Path, thresholds: dict[str, Any]
 ) -> dict[str, Any]:
-    """Routing accuracy + ok|warn|critical status (lower accuracy is worse)."""
     t = thresholds["delayed_label_accuracy"]
     min_labels = t.get("min_labels", 30)
     result = routing_accuracy(requests_path, feedback_path, min_labels)

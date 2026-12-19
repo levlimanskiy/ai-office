@@ -1,5 +1,3 @@
-"""Schema invariants (PLAN.md §6)."""
-
 import app.core.schemas as s
 
 

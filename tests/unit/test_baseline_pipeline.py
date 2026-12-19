@@ -1,5 +1,3 @@
-"""Tests for BaselinePipeline (PLAN.md §8.1) using FakeClient."""
-
 from __future__ import annotations
 
 from app.core.llm.base import LLMConnectionError
@@ -51,7 +49,6 @@ class TestValid:
         p.run("doc")
         assert f.calls[0]["schema"] is not None
         assert f.calls[0]["schema"]["type"] == "object"
-        # user message embeds the raw text
         assert "doc" in f.calls[0]["user"]
 
 
@@ -96,6 +93,5 @@ class TestFailures:
         assert r.review_reasons == [ReviewReason.llm_error]
 
     def test_never_raises(self):
-        # contract: run() must not raise on bad model output
         _pipe(response=None).run("doc")
         _pipe(fail=LLMConnectionError("x")).run("doc")

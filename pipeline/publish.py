@@ -1,20 +1,20 @@
-"""Publish step (PLAN.md §11, §8.4, P7): promote a gated run to the registry.
+"""Шаг publish: продвигает прошедший gate запуск в реестр
 
-Pure CPU + MLflow (no inference). Given a run key it:
-  1. resolves the release config from the run dir,
-  2. refuses a dirty tree (over `app pipeline configs prompts eval`),
-  3. re-checks the signed gate report — refuses unless `status == passed`
-     (skipped only for an explicit `--bootstrap` seed),
-  4. logs the pyfunc release bundle and registers `intake-pipeline`,
-  5. moves the aliases (`previous ← production`, `production ← new`),
-  6. atomically rewrites `releases/current.json` and appends `history.jsonl`.
+Чистый CPU + MLflow (без инференса). По run key он:
+  1. резолвит конфиг релиза из каталога запуска,
+  2. отказывает при dirty-дереве (по app pipeline configs prompts eval),
+  3. повторно проверяет подписанный gate-отчёт — отказывает, если
+     status != passed (пропускается только для явного --bootstrap-затравки),
+  4. логирует pyfunc-бандл релиза и регистрирует intake-pipeline,
+  5. двигает alias'ы (previous ← production, production ← new),
+  6. атомарно перезаписывает releases/current.json и дописывает history.jsonl
 
-Idempotent: publishing a run key that is already registered reports
-"already published" and changes nothing.
+Идемпотентен: публикация уже зарегистрированного run key сообщает
+"already published" и ничего не меняет
 
-Bootstrap: `--bootstrap` seeds the FIRST release (the reference baseline) without
-a gate requirement. It is only valid while no production release exists, so it
-cannot be used to bypass the gate later.
+Bootstrap: --bootstrap затравливает ПЕРВЫЙ релиз (reference baseline)
+без требования gate. Валиден, пока нет production-релиза, поэтому его
+нельзя использовать, чтобы обойти gate позже
 """
 
 from __future__ import annotations
@@ -45,11 +45,10 @@ CODE_DIRS = ("app", "pipeline", "configs", "prompts", "eval")
 
 
 class PublishRefused(Exception):
-    """Raised when publish must refuse (failed gate, dirty tree, bootstrap guard)."""
+    pass
 
 
 def is_dirty() -> bool:
-    """True if the code-bearing dirs have uncommitted changes (PLAN §8.4)."""
     try:
         out = subprocess.run(
             ["git", "status", "--porcelain", "--", *CODE_DIRS],
@@ -57,17 +56,10 @@ def is_dirty() -> bool:
         )
         return out.returncode == 0 and bool(out.stdout.strip())
     except (OSError, subprocess.TimeoutExpired):
-        return False  # no git / not a repo -> cannot be dirty
+        return False
 
 
 def _gate_report(run_dir: Path) -> dict[str, Any]:
-    """Load + verify the signed gate report (PLAN §6: publish re-checks it).
-
-    The signature is the pair of canonical sha256s written by `validate`:
-      - `metrics_sha256` must match the run's current `metrics.json`
-      - `gate_sha256`    must match the current `configs/gate.yaml`
-    So a report cannot be reused against edited metrics or a loosened gate.
-    """
     from pipeline.validate import _canonical_sha256
 
     p = run_dir / "gate_report.json"
@@ -99,10 +91,9 @@ def _gate_report(run_dir: Path) -> dict[str, Any]:
 
 
 def _find_version_by_run_key(client: Any, run_key: str) -> Any | None:
-    """The registered model version tagged with this run_key, if any."""
     try:
         client.get_registered_model(REGISTERED_MODEL)
-    except Exception:  # noqa: BLE001 — not registered yet
+    except Exception:  # noqa: BLE001 — ещё не зарегистрирована
         return None
     for mv in client.search_model_versions(f"name='{REGISTERED_MODEL}'"):
         tags = mv.tags or {}
@@ -123,7 +114,6 @@ def _log_bundle(
     bootstrap: bool,
     mlflow_uri: str | None,
 ) -> int:
-    """Log the pyfunc bundle as a new registered model version. Returns the version."""
     import mlflow
     import mlflow.pyfunc as pyfunc
 
@@ -136,8 +126,6 @@ def _log_bundle(
     taxonomy = REPO / "configs" / "taxonomy.yaml"
     schema_path = run_dir / "schema.json"
     if not schema_path.is_file():
-        # evaluate's log_run normally writes this; fall back to a temp file so we
-        # never pollute the repo tree.
         from app.core.schemas import LLMOutputV1, llm_json_schema
 
         fd, tmp_schema = tempfile.mkstemp(suffix=".json", prefix="publish_schema_")
@@ -156,8 +144,6 @@ def _log_bundle(
         },
         registered_model_name=REGISTERED_MODEL,
     )
-    # log_model with a registered name returns a ModelInfo; the new version is
-    # `registered_model_version` (an int).
     version = mv.registered_model_version
     for k, v in {
         "run_key": run_key,
@@ -171,12 +157,11 @@ def _log_bundle(
 
 
 def _move_aliases(client: Any, new_version: int) -> int | None:
-    """previous ← production, production ← new. Returns the old production version."""
     old_prod: int | None = None
     try:
         cur = client.get_model_version_by_alias(REGISTERED_MODEL, "production")
         old_prod = cur.version
-    except Exception:  # noqa: BLE001 — no production alias yet (first publish)
+    except Exception:  # noqa: BLE001 — ещё нет production-alias (первая публикация)
         old_prod = None
     if old_prod is not None:
         client.set_registered_model_alias(REGISTERED_MODEL, "previous", old_prod)
@@ -199,7 +184,6 @@ def _current_payload(
 ) -> dict[str, Any]:
     gate_sha = None
     if gate_report is not None:
-        # sha256 of the canonical gate report content (matches validate.py)
         gate_sha = hashlib.sha256(
             json.dumps(gate_report, sort_keys=True, ensure_ascii=False,
                        separators=(",", ":")).encode()
@@ -236,7 +220,6 @@ def publish(
     mlflow_uri: str | None = None,
     allow_dirty: bool = False,
 ) -> str:
-    """Publish the run. Returns one of: published | already_published | refused:<reason>."""
     import mlflow
 
     run_dir = R.RUNS / run_key
@@ -247,14 +230,12 @@ def publish(
     lin = json.loads((run_dir / "lineage.json").read_text(encoding="utf-8"))
     eval_version = lin.get("eval_version", "")
 
-    # 1. dirty-tree guard (over code dirs only)
     if is_dirty() and not allow_dirty:
         raise PublishRefused(
             "working tree is dirty over " + " ".join(CODE_DIRS)
             + " — commit first (or pass allow_dirty for tests)"
         )
 
-    # 2. bootstrap guard + gate check
     current = R.load_current()
     gate_report: dict[str, Any] | None = None
     if bootstrap:
@@ -275,24 +256,20 @@ def publish(
 
     client = mlflow.MlflowClient()
 
-    # 3. idempotency: already registered under this run_key?
     existing = _find_version_by_run_key(client, run_key)
     if existing is not None:
         print(f"[publish] already published: {release_id} run_key={run_key} "
               f"version={existing.version} — no changes made")
         return "already_published"
 
-    # 4. log bundle + register
     version = _log_bundle(
         client, cfg, run_dir,
         run_key=run_key, release_id=release_id, eval_version=eval_version,
         gate_status=gate_status, bootstrap=bootstrap, mlflow_uri=mlflow_uri,
     )
 
-    # 5. alias moves
     old_prod = _move_aliases(client, version)
 
-    # 6. pointer + history
     previous = None
     if old_prod is not None:
         try:

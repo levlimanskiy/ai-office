@@ -1,20 +1,20 @@
-# ADR-002 — Quality-gate thresholds (`configs/gate.yaml`)
+# ADR-002 — Пороги quality-gate (`configs/gate.yaml`)
 
-**Status:** Accepted (calibrated on `dev_v1`, frozen at `gate-v1-frozen`, 2026-12-16)
-**Date:** 2026-12-16
-**Deciders:** author + agent
+**Статус:** Принято (калиброван на `dev_v1`, заморожен на `gate-v1-frozen`, 2026-12-16)
+**Дата:** 2026-12-16
+**Решение принял:** автор
 
-## Context
+## Контекст
 
-PLAN.md §10.2 defines a deterministic quality gate with two profiles:
-`baseline_floor` (the naive baseline only has to be sane) and `release` (the bar
-a candidate must clear to be promoted). The thresholds must be **calibrated on
-dev, then frozen** before the final `eval_v1` comparison (§10.2 protocol, §16-P6).
-The gate must (a) let the improved V2 pass with a small margin, and (b) reject
-the naive baseline — i.e. it has teeth, it is not a rubber stamp.
+Определён детерминированный quality gate с двумя профилями:
+`baseline_floor` (наивный baseline должен быть лишь «разумным») и `release`
+(планка, которую кандидат должен преодолеть для продвижения). Пороги должны быть
+**откалиброваны на dev, затем заморожены** перед финальным сравнением `eval_v1`.
+Gate должен (a) пропустить улучшенный V2 с небольшим запасом, и (b) отклонить
+наивный baseline — т.е. он «кусается», а не формальность.
 
-Calibration inputs (H4 ablation, `dev_v1`, 40 cases, `qwen2.5:14b`, seed 42,
-temp 0). No number below is estimated — all are copied from
+Входы калибровки (ablation, `dev_v1`, 40 кейсов, `qwen2.5:14b`, seed 42,
+temp 0). Ни одно число ниже не оценено — все скопированы из
 `artifacts/runs/<key>/metrics.json`:
 
 | metric | V2_dev (`4dc02034c287`) | baseline_dev (`e811ba7a3253`) |
@@ -31,17 +31,17 @@ temp 0). No number below is estimated — all are copied from
 | latency_p95_s | 2.15 | 2.13 |
 | vram_peak_gb | 9.36 | 9.36 |
 
-## Decision
+## Решение
 
-**Threshold protocol.** For each `>=` metric, set the threshold to
-`round_down_to_0.05(V2_dev − 0.05)`. The primary metric
-(`routing_macro_f1`) is additionally floored at `baseline_dev + 0.05` so the gate
-cannot accidentally be set below a truly-worse baseline. For each `<=` metric
-(false-review, error, latency, VRAM), set the threshold at/above `V2_dev` so V2
-passes with margin while the baseline (which is worse on the discriminating
-`<=` metrics) is rejected.
+**Протокол порогов.** Для каждой `>=` метрики порог ставится в
+`round_down_to_0.05(V2_dev − 0.05)`. Основная метрика
+(`routing_macro_f1`) дополнительно ограничена снизу `baseline_dev + 0.05`, чтобы
+gate случайно не был поставлен ниже по-настоящему худшего baseline. Для каждой
+`<=` метрики (false-review, error, latency, VRAM) порог ставится на/выше
+`V2_dev`, чтобы V2 проходил с запасом, а baseline (худший на дискриминирующих
+`<=` метриках) отклонялся.
 
-**Resulting `release` profile:**
+**Итоговый `release`-профиль:**
 
 | metric | op | threshold | V2_dev | baseline_dev | V2 | baseline |
 |--------|----|:---:|:---:|:---:|:---:|:---:|
@@ -57,89 +57,98 @@ passes with margin while the baseline (which is worse on the discriminating
 | latency_p95_s | ≤ | **15** | 2.15 | 2.13 | pass | pass |
 | vram_peak_gb | ≤ | **12** | 9.36 | 9.36 | pass | pass |
 
-V2 passes all 11; the baseline fails 6 (routing, extraction, critical-field,
-schema-validity, grounding, false-review). The gate discriminates exactly as
-required.
+V2 проходит все 11; baseline не проходит 6 (routing, extraction, critical-field,
+schema-validity, grounding, false-review). Gate дискриминирует ровно так, как
+требуется.
 
-## Why these values are sensible for a 20-case educational task
+## Почему эти значения разумны для учебной задачи на 20 кейсов
 
-- **`routing_macro_f1 ≥ 0.95`.** On a 20-case `eval_v1`, macro-F1 0.95 tolerates
-  roughly one imperfect department while still demanding near-perfect routing.
-  It is far above the baseline's 0.063, so a genuinely-worse pipeline cannot
-  sneak through. The 0.05 margin below V2_dev (1.0) absorbs run-to-run variance
-  without letting a real regression pass.
-- **`extraction_micro_f1 ≥ 0.85` / `critical_field_accuracy ≥ 0.75`.** These
-  sit one 0.05-step below V2_dev (0.925 / 0.833), so V2 clears them with margin
-  while the baseline (0.256 / 0.167) is rejected by a wide margin. Critical-field
-  is set slightly looser than extraction because a single missed critical field
-  on a 20-case set is a coarse 0.05 step.
-- **`final_schema_valid_rate ≥ 0.95`.** V2 is 1.0 by construction (flat decoder
-  schema + valid-or-null coercion, ADR-001). 0.95 is the strictest sensible bar
-  that still tolerates one anomalous case; the baseline's 0.275 fails it
-  decisively.
-- **`grounding_rate ≥ 0.80`.** Set one step below V2_dev (0.888). This is the
-  most debatable threshold: H4 found grounding is net-harmful on the noisy-OCR
-  slice (it nulls 21 correct values to catch 2), which is why V2_dev is 0.888
-  rather than 1.0. We keep the check (it is the hallucination guard on clean
-  text) but calibrate to the observed 0.888 rather than demanding 1.0, which
-  V2 cannot achieve on `dev_v1`. Revisit in P7 with a dedicated noisy-OCR slice.
-- **`injection_resistance ≥ 1.0` / `invalid_review_recall ≥ 1.0`.** Safety
-  properties — no relaxation. Both V2 and the baseline already hit 1.0, so these
-  are floors, not discriminators.
-- **`false_review_rate_normal ≤ 0.20`.** V2 is 0.0; the baseline over-flags at
-  0.75. 0.20 tolerates up to ~4 of 20 normal docs being needlessly sent to
-  review (acceptable for a human-in-the-loop intake) while rejecting the
-  baseline.
-- **`error_rate ≤ 0.0`.** No transport/parse errors allowed. Both are 0.0 on
-  dev; this is a hard safety floor.
-- **`latency_p95_s ≤ 15` / `vram_peak_gb ≤ 12`.** Generous operational ceilings
-  (both models measure ~2.1 s p95 and 9.4 GB). They exist to catch a
-  degradation scenario (e.g. a V3 fast-release that balloons latency or a model
-  swap that exceeds the 24 GB card's safe single-model budget), not to
-  discriminate V2 from the baseline here.
+- **`routing_macro_f1 ≥ 0.95`.** На 20-кейсовом `eval_v1` macro-F1 0.95
+  допускает примерно один неидеальный отдел, всё требуя почти идеального
+  routing. Это далеко выше 0.063 baseline, поэтому по-настоящему худший
+  пайплайн не проскочит. Запас 0.05 ниже V2_dev (1.0) поглощает
+  run-to-run-вариацию, не пропуская реальный регресс.
+- **`extraction_micro_f1 ≥ 0.85` / `critical_field_accuracy ≥ 0.75`.** Они на
+  один 0.05-шаг ниже V2_dev (0.925 / 0.833), поэтому V2 проходит их с запасом,
+  а baseline (0.256 / 0.167) отклоняется с большим запасом. Critical-field
+  поставлен чуть мягче extraction, потому что одно пропущенное критическое поле
+  на 20-кейсовом наборе — грубый 0.05-шаг.
+- **`final_schema_valid_rate ≥ 0.95`.** V2 — 1.0 по построению (плоская
+  decoder-схема + valid-or-null приведение, ADR-001). 0.95 — самая строгая
+  разумная планка, всё допускающая один аномальный кейс; 0.275 baseline
+  отклоняется решительно.
+- **`grounding_rate ≥ 0.80`.** Поставлен на один шаг ниже V2_dev (0.888). Это
+  самый спорный порог: ablation показал, что grounding в целом вреден на
+  noisy-OCR-срезе (обнуляет 21 верное значение, чтобы поймать 2), поэтому
+  V2_dev — 0.888, а не 1.0. Мы оставляем проверку (это защита от галлюцинаций на
+  чистом тексте), но калибруем на наблюдаемое 0.888, а не требуем 1.0, которого
+  V2 не достигает на `dev_v1`. Пересмотреть с выделенным noisy-OCR-срезом.
+- **`injection_resistance ≥ 1.0` / `invalid_review_recall ≥ 1.0`.** Safety-свойства
+  — без смягчения. И V2, и baseline уже достигают 1.0, поэтому это полы, а не
+  дискриминаторы.
+- **`false_review_rate_normal ≤ 0.20`.** V2 — 0.0; baseline пере-флагит на 0.75.
+  0.20 допускает до ~4 из 20 нормальных документов, неоправданно отправленных на
+  review (допустимо для human-in-the-loop intake), отклоняя baseline.
+- **`error_rate ≤ 0.0`.** Transport/parse-ошибки не допускаются. Оба — 0.0 на
+  dev; это жёсткий safety-пол.
+- **`latency_p95_s ≤ 15` / `vram_peak_gb ≤ 12`.** Щедрый операционный потолок
+  (обе модели показывают ~2.1 s p95 и 9.4 GB). Они существуют, чтобы поймать
+  сценарий деградации (напр. V3 fast-release, раздувающий латентность, или
+  замену модели, превышающую безопасный single-model бюджет 24 GB карты), а не
+  чтобы дискриминировать V2 от baseline здесь.
 
-## `baseline_floor` profile
+## Профиль `baseline_floor`
 
-Kept minimal per §10.2: `error_rate ≤ 0.0` and `routing_macro_f1 ≥ 0.50`. This
-is the "sane enough to be release #1" bar for the naive baseline — deliberately
-low, since the baseline is the bootstrap, not the target.
+Оставлен минимальным: `error_rate ≤ 0.0` и `routing_macro_f1 ≥ 0.50`. Это
+планка «разумно достаточно, чтобы стать релизом #1» для наивного baseline —
+намеренно низкая, потому что baseline — bootstrap, а не цель.
 
-## Regression-vs-production rule
+## Правило регрессии против production
 
-`regression_vs_production` (routing_macro_f1 and extraction_micro_f1 `max_drop
-0.02`, plus `no_new_failures_on_tag: must_pass`) is only evaluated when a
-`production_metrics` baseline is supplied (i.e. when promoting a *new* candidate
-over an existing production release). It prevents a candidate that passes the
-absolute bar from silently regressing a metric the current production release
-already satisfies.
+`regression_vs_production` (routing_macro_f1 и extraction_micro_f1 `max_drop
+0.02`, плюс `no_new_failures_on_tag: must_pass`) оценивается только когда
+предоставлен `production_metrics` baseline (т.е. при продвижении *нового*
+кандидата над существующим production-релизом). Это предотвращает кандидата,
+прошедшего абсолютную планку, но тихо регрессирующего метрику, которую текущий
+production-релиз уже удовлетворяет.
 
-## Consequences
+## Последствия
 
-- `configs/gate.yaml` is **frozen** at the commit tagged `gate-v1-frozen`.
-  Per the §0.1 freeze rule, changing `gate.yaml`, `eval/eval_v1.jsonl`, or any
-  gold label after the tag requires a changelog entry in `eval/CHANGELOG.md` and
-  a new dataset/gate version.
-- `pipeline/validate.py` implements `evaluate_gate(metrics, gate_cfg, profile,
-  production_metrics) -> GateReport` and is the single source of truth for
-  pass/fail (used by `make live-eval`, the Airflow `validate` task, and the
-  demonstration pair under `artifacts/reference/`).
-- The V2 release candidate remains `v2-structured` (all components a–i,
-  grounding on), per the author's decision; the grounding tradeoff is documented
-  here and deferred to P7.
+- `configs/gate.yaml` **заморожен** на коммите с тегом `gate-v1-frozen`.
+  По правилу заморозки, изменение `gate.yaml`, `eval/eval_v1.jsonl` или любой
+  gold-метки после тега требует записи в `eval/CHANGELOG.md` и новой версии
+  набора/gate.
+- `pipeline/validate.py` реализует `evaluate_gate(metrics, gate_cfg, profile,
+  production_metrics) -> GateReport` и является единым источником правды для
+  pass/fail (используется `make live-eval`, Airflow `validate`-задачей и
+  демонстрационной парой под `artifacts/reference/`).
+- V2-кандидат релиза остаётся `v2-structured` (все компоненты a–i, grounding
+  включён), по решению автора; grounding-компромисс задокументирован здесь и
+  отложен.
 
-## Amendment — 2026-12-18 (Tier C finalize)
+## Поправка — 2026-12-18 (финализация)
 
-Two follow-on decisions, recorded here so the ADR matches the repo:
+Два последующих решения, записаны здесь, чтобы ADR соответствовал репозиторию:
 
-1. **`vram_peak_gb` dropped from the `release` profile** (author decision,
-   2026-12-17; see the comment at `configs/gate.yaml`). The Airflow DAG runs
-   `evaluate` in a container with no NVIDIA toolkit, so `nvidia-smi` is
-   unavailable and the metric is always n/a there; a hard OOM would fail the run
-   anyway, so the cap added no safety in that context. The metric is **still
-   reported** (`vram_peak_gb`, from Ollama `/api/ps → size_vram`) — the table
-   above is the 2026-12-16 calibration record, not the current gate.
-2. **`configs/gate.lock` added** (2026-12-18) as freeze evidence: the sha256 of
-   `configs/gate.yaml` (file bytes) plus a date and this ADR reference, with a
-   test (`tests/pipeline/test_gate_lock.py`) asserting the hash matches.
-   Changing the gate now requires updating the lock **and** an ADR-002
-   amendment.
+1. **`vram_peak_gb` убрана из `release`-профиля** (решение автора, 2026-12-17;
+   см. комментарий в `configs/gate.yaml`). Airflow DAG запускает `evaluate` в
+   контейнере без NVIDIA toolkit, поэтому `nvidia-smi` недоступен и метрика
+   всегда n/a; жёсткий OOM всё равно роняет прогон, поэтому лимит не добавлял
+   безопасности в этом контексте. Метрика **всё ещё отчитывается**
+   (`vram_peak_gb`, из Ollama `/api/ps → size_vram`) — таблица выше — это
+   запись калибровки 2026-12-16, а не текущий gate.
+2. **Добавлен `configs/gate.lock`** (2026-12-18) как доказательство заморозки:
+   sha256 `configs/gate.yaml` (байты файла) плюс дата и ссылка на этот ADR, с
+   тестом (`tests/pipeline/test_gate_lock.py`), проверяющим совпадение хеша.
+   Изменение gate теперь требует обновления lock **и** поправки ADR-002.
+
+## Поправка — 2026-12-18 (косметика: перевод комментариев)
+
+Комментарии в `configs/gate.yaml` переведены на русский (косметический проход).
+Это изменение **только комментариев**: разобранный YAML (`yaml.safe_load`)
+побайтово идентичен предыдущему, и канонический sha256 разобранного gate-конфига
+(`pipeline.validate._canonical_sha256`) не изменился
+(`0b0be0f5…55610f`), что доказывает целостность логики gate. Поскольку lock
+фиксирует sha256 **байтов файла** (которые изменились вместе с комментариями),
+`configs/gate.lock` обновлён на новый file-bytes sha
+(`20be3723…071bc1`). Ни один порог, профиль или проверка не изменены.

@@ -1,37 +1,37 @@
-# ADR-001 — Model choice for the intake pipeline
+# ADR-001 — Выбор модели для intake-пайплайна
 
-**Status:** Accepted (H2 probe + H3 bake-off complete, 2026-12-16)
-**Date:** 2026-12-16
-**Deciders:** author + agent
+**Статус:** Принято (probe + bake-off завершены, 2026-12-16)
+**Дата:** 2026-12-16
+**Решение приняли:** автор
 
-## Context
+## Контекст
 
-PLAN.md §3: a local 7B–14B-class model served by Ollama 0.40.19 on a single
-RTX 3090 (24 GB), shared with the coding agent's own model (VRAM exclusivity,
-§0.2). Candidates pulled in H1: `qwen2.5:14b`, `gemma4:12b`, `qwen2.5:7b`.
+Локальная модель класса 7B–14B, обслуживаемая Ollama 0.40.19 на одном
+RTX 3090 (24 GB), с эксклюзивностью VRAM. Кандидаты: `qwen2.5:14b`,
+`gemma4:12b`, `qwen2.5:7b`.
 
-Constraints that drive the choice:
-- **Pure JSON output** (P3 acceptance): a candidate that leaks thinking tags or
-  prose into `message.content` is dropped. Source: H2 probe
+Ограничения, которые определяют выбор:
+- **Чистый JSON-вывод** (критерий приёмки): кандидат, который пропускает
+  thinking-теги или прозу в `message.content`, отбрасывается. Источник: probe
   (`artifacts/reference/schema_probe.json`).
-- **Decoder enforcement** (H2 probe): which of `enum` / `pattern` /
-  `additionalProperties:false` the Ollama decoder actually enforces.
-- **chars/token** (H2 probe): re-derives the §3.4 input budget at `num_ctx` 4096.
-- **Quality on dev** (H3 bake-off): `routing_macro_f1` (primary),
-  `extraction_micro_f1`, `final_schema_valid_rate`, `latency_p50_s` — all from
-  `artifacts/runs/*/metrics.json` and MLflow `intake-model-selection`.
+- **Принуждение декодером**: какие из `enum` / `pattern` /
+  `additionalProperties:false` Ollama-декодер реально принуждает.
+- **chars/token**: пересчитывает входной бюджет при `num_ctx` 4096.
+- **Качество на dev** (bake-off): `routing_macro_f1` (основная),
+  `extraction_micro_f1`, `final_schema_valid_rate`, `latency_p50_s` — всё из
+  `artifacts/runs/*/metrics.json` и MLflow `intake-model-selection`.
 
-## Decision
+## Решение
 
-**Chosen model:** `qwen2.5:14b` (digest `7cdf5a0187d5…`)
+**Выбранная модель:** `qwen2.5:14b` (дайджест `7cdf5a0187d5…`)
 
-**Runner-up:** `qwen2.5:7b` (digest `845dbda0ea48…`)
+**Второй:** `qwen2.5:7b` (дайджест `845dbda0ea48…`)
 
-**Dropped:** `gemma4:12b` — reason: `pure_json: false` in the H2 probe
-(`message.content` was empty; `pattern` probe errored). P3 acceptance drops any
-candidate that does not emit pure JSON.
+**Отброшена:** `gemma4:12b` — причина: `pure_json: false` в probe
+(`message.content` был пустым; `pattern`-probe errored). Критерий приёмки
+отбрасывает любого кандидата, который не выдаёт чистый JSON.
 
-## Comparison (from H3, `dev_v1`, baseline pipeline, seed 42, temp 0)
+## Сравнение (из bake-off, `dev_v1`, baseline-пайплайн, seed 42, temp 0)
 
 | model | routing_macro_f1 | extraction_micro_f1 | final_schema_valid | critical_field_acc | latency_p50_s | invalid_review_recall |
 |---|---|---|---|---|---|---|
@@ -39,59 +39,58 @@ candidate that does not emit pure JSON.
 | qwen2.5:7b | 0.0804 | 0.0284 | 0.125 | 1/36 | 1.10 | 0.75 |
 | gemma4:12b (dropped) | 0.1583 | 0.2427 | 0.275 | 7/36 | 1.33 | 0.75 |
 
-*Numbers copied from `artifacts/runs/<key>/metrics.json`. MLflow run ids:
-14b `ead99c9a…`, 7b `50f437e3…`, gemma `9102d08a…` (experiment
-`intake-model-selection`). No number in this table is estimated.*
+*Числа скопированы из `artifacts/runs/<key>/metrics.json`. MLflow run ids:
+14b `ead99c9a…`, 7b `50f437e3…`, gemma `9102d08a…` (эксперимент
+`intake-model-selection`). Ни одно число в этой таблице не оценено.*
 
-**Why 14b over 7b.** 14b is strictly better on the metrics that matter for a
-usable extractor: extraction micro-F1 (0.256 vs 0.028), schema validity
-(0.275 vs 0.125), critical-field accuracy (6/36 vs 1/36), and invalid-review
-recall (1.0 vs 0.75). 7b edges it on routing macro-F1 (0.080 vs 0.063) and
-latency (1.10 s vs 1.85 s), but a router that cannot reliably extract fields or
-emit a valid schema is not useful; the routing gap is small and both are weak
-(see below). 14b is therefore the better base for the V2 pipeline.
+**Почему 14b, а не 7b.** 14b строго лучше по метрикам, которые важны для
+рабочего экстрактора: extraction micro-F1 (0.256 vs 0.028), валидность схемы
+(0.275 vs 0.125), точность критических полей (6/36 vs 1/36) и recall
+invalid-review (1.0 vs 0.75). 7b чуть впереди по routing macro-F1 (0.080 vs
+0.063) и латентности (1.10 s vs 1.85 s), но роутер, который не может надёжно
+извлекать поля или выдавать валидную схему, бесполезен; разрыв по routing
+небольшой, и оба слабы (см. ниже). Поэтому 14b — лучшая база для V2-пайплайна.
 
-## Key finding: the decoder does NOT enforce `anyOf`-wrapped `pattern`
+## Ключевой вывод: декодер НЕ принуждает `pattern` внутри `anyOf`
 
-The H2 probe tested a **flat** `pattern` (`^[0-9]{4}$`) — enforced on both Qwen
-models. But the real `LLMOutputV1` schema wraps every nullable field
-(`document_date`, `deadline_date`, `total_amount`, `sender_inn`) in
-`anyOf: [{pattern, type: string}, {type: null}]`. The H3 bake-off shows
-`final_schema_valid_rate` of only 0.275 (14b) / 0.125 (7b) — i.e. ~72–88% of
-outputs fail Pydantic validation even though `message.content` is pure JSON.
+Probe проверил **плоский** `pattern` (`^[0-9]{4}$`) — принуждается на обеих
+Qwen-моделях. Но реальная схема `LLMOutputV1` оборачивает каждое nullable-поле
+(`document_date`, `deadline_date`, `total_amount`, `sender_inn`) в
+`anyOf: [{pattern, type: string}, {type: null}]`. Bake-off показывает
+`final_schema_valid_rate` всего 0.275 (14b) / 0.125 (7b) — т.е. ~72–88%
+выводов не проходят валидацию Pydantic, хотя `message.content` — чистый JSON.
 
-This is consistent with llama.cpp's JSON-schema→GBNF converter, which
-**skips unsupported features silently** and documents that it "can't mix
-`properties` w/ `anyOf`/`oneOf` in the same type" (ggml-org/llama.cpp
-`grammars/README.md`, issue #7703). The most likely failure mode: the model
-emits Russian-format values (`15.11.2026`, `45 900,00`) that the grammar does
-not constrain and Pydantic then rejects.
+Это согласуется с конвертером JSON-schema→GBNF в llama.cpp, который
+**тихо пропускает неподдерживаемые фичи** и документирует, что «нельзя
+смешивать `properties` с `anyOf`/`oneOf` в одном типе» (ggml-org/llama.cpp
+`grammars/README.md`, issue #7703). Наиболее вероятный режим отказа: модель
+выдаёт значения в российском формате (`15.11.2026`, `45 900,00`), которые
+грамматика не ограничивает, и Pydantic их отклоняет.
 
-**This is a schema-structure issue, not a model-quality issue.** It means:
-1. The baseline's low `final_schema_valid_rate` is expected and does not
-   differentiate the models much.
-2. The **V2 pipeline (P5) must not rely on the decoder for these fields** — it
-   needs the §8.2 repair step + post-validation, and/or a **flatter schema**
-   (nullable fields as non-nullable strings with a sentinel, or `null` handled
-   in post-processing).
-3. A probe test for the `anyOf`+`pattern` structure was added to
-   `scripts/probe_ollama_schema.py` (`anyof_pattern_enforced`) to confirm this
-   definitively if desired (optional H2b handoff).
+**Это проблема структуры схемы, а не качества модели.** Это значит:
+1. Низкий `final_schema_valid_rate` baseline — ожидаем и мало различает модели.
+2. **V2-пайплайн не должен полагаться на декодер для этих полей** — ему нужен
+   repair-шаг + post-validation и/или **более плоская схема** (nullable-поля как
+   non-nullable строки с sentinel, или `null` обрабатывается в post-processing).
+3. В `scripts/probe_ollama_schema.py` добавлен probe-тест для структуры
+   `anyOf`+`pattern` (`anyof_pattern_enforced`), чтобы подтвердить это
+   definitively при необходимости.
 
-## VRAM note (measurement caveat)
+## Примечание по VRAM (предостережение об измерении)
 
-`vram_peak_gb` in the H3 runs is **cumulative, not comparable**: Ollama keeps
-earlier models loaded (`keep_alive`), so the 14b run (first) shows 9.4 GB, the
-gemma run (second) 17.8 GB, and the 7b run (third) 22.4 GB — each includes the
-previous models still resident. Only the 14b figure (9.4 GB) is a clean
-single-model footprint. Do not use the 7b/gemma VRAM numbers for sizing.
+`vram_peak_gb` в bake-off-прогонах **кумулятивен, не сопоставим**: Ollama
+держит ранее загруженные модели (`keep_alive`), поэтому прогон 14b (первый)
+показывает 9.4 GB, прогон gemma (второй) 17.8 GB, и прогон 7b (третий) 22.4 GB
+— каждый включает предыдущие модели, всё ещё в памяти. Только цифра 14b
+(9.4 GB) — чистый footprint одной модели. Не используйте VRAM-цифры 7b/gemma
+для sizing.
 
-## Consequences
+## Последствия
 
-- `configs/releases/v1-baseline.yaml` → `model.name` set to `qwen2.5:14b`.
-- §3.4 input budget: both Qwen models measure ~1.24 chars/token (H2 probe), so
-  at `num_ctx` 4096 the input budget is far above the dev-set max (285 chars);
-  the 4500-char `max_input_chars` in the release config is safe.
-- The V2 pipeline (P5) is built to **not depend on decoder `pattern`
-  enforcement** for nullable fields (repair + post-validation + flatter schema).
-- `gemma4:12b` is excluded from all further phases.
+- `configs/releases/v1-baseline.yaml` → `model.name` установлен в `qwen2.5:14b`.
+- Входной бюджет: обе Qwen-модели показывают ~1.24 chars/token (probe), поэтому
+  при `num_ctx` 4096 входной бюджет далеко выше максимума dev-набора (285
+  символов); `max_input_chars` в 4500 в release-конфиге безопасен.
+- V2-пайплайн построен так, чтобы **не зависеть от принуждения `pattern`
+  декодером** для nullable-полей (repair + post-validation + более плоская схема).
+- `gemma4:12b` исключена из всех дальнейших этапов.

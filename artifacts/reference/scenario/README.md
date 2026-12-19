@@ -1,55 +1,54 @@
-# Scenario evidence (PLAN.md §14.3) — file index
+# Сценарные доказательства — индекс файлов
 
-This directory holds the **committed** copies of the live-run evidence for the
-degradation + rollback scenario. The gitignored originals
-(`artifacts/monitoring/`, `artifacts/runs/`, `artifacts/airflow/`, `logs/`)
-remain as local state; the files here are byte-identical copies (verified by
-sha256) so the scenario is verifiable from the repo.
+Эта директория хранит **закоммиченные** копии live-доказательств сценария
+деградации + отката. Gitignored-оригиналы (`artifacts/monitoring/`,
+`artifacts/runs/`, `artifacts/airflow/`, `logs/`) остаются локальным состоянием;
+файлы здесь — копии с сохранёнными значениями данных (значения сигналов и метрик
+не изменены), так что сценарий верифицируем из репозитория.
 
-**End state (2026-12-18):** `v2-structured` (mv3) is production; `v3-fast`
-(mv4) is previous, tagged `rolled_back` in MLflow. See `releases/current.json`
-and `releases/history.jsonl`.
+**Конечное состояние (2026-12-18):** `v2-structured` (mv3) — production; `v3-fast`
+(mv4) — previous, помечен `rolled_back` в MLflow. См. `releases/current.json`
+и `releases/history.jsonl`.
 
 ## monitoring/
 
-| File | Run | Date (UTC) | Release | Result |
+| Файл | Прогон | Дата (UTC) | Релиз | Результат |
 |---|---|---|---|---|
-| `incident_v3fast.md` | H11/H12 T4 (drift slice) | 2026-12-18 11:07 | v3-fast | `overall: critical` (truncated 0.35, input_len PSI 3.80, dept_mix PSI 1.52) |
-| `recovered_v2.md` | H11/H12 T6 (post-rollback drift slice) | 2026-12-18 11:19 | v2-structured | `overall: critical` (truncated 0.325; PSI signals unchanged — traffic properties) |
-| `incident_v3.md` | **H9 (superseded)** | 2026-12-17 11:54 | v2-structured | `overall: critical` on the drift slice |
-| `healthy_v2.md` | **H9 (superseded)** | 2026-12-17 08:58 | v2-structured | `overall: warn` on the healthy slice |
-| `replay_summary.json` | **H9 (superseded)** | 2026-12-17 | — | 40/40 ok, routing_accuracy 0.975 |
+| `incident_v3fast.md` | drift-слайс (12-18) | 2026-12-18 11:07 | v3-fast | `overall: critical` (truncated 0.35, input_len PSI 3.80, dept_mix PSI 1.52) |
+| `recovered_v2.md` | post-rollback drift-слайс (12-18) | 2026-12-18 11:19 | v2-structured | `overall: critical` (truncated 0.325; PSI-сигналы не изменились — свойства трафика) |
+| `incident_v3.md` | **первый проход (заменён)** | 2026-12-17 11:54 | v2-structured | `overall: critical` на drift-слайсе |
+| `healthy_v2.md` | **первый проход (заменён)** | 2026-12-17 08:58 | v2-structured | `overall: warn` на healthy-слайсе |
+| `replay_summary.json` | **первый проход (заменён)** | 2026-12-17 | — | 40/40 ok, routing_accuracy 0.975 |
 
-> The three **H9** files are from the first (12-17) monitoring pass, when
-> `v2-structured` was production. They are **superseded** by the H11/H12
-> files above (12-18) and are kept for the audit trail, not as the current
-> evidence.
+> Три файла **первого прохода** — из первого (12-17) мониторингового прохода,
+> когда `v2-structured` был production. Они **заменены** файлами 12-18 выше и
+> сохранены для аудиторского следа, а не как текущие доказательства.
 
 ## gate/
 
-| File | Run | Date (UTC) | Release | Result |
+| Файл | Прогон | Дата (UTC) | Релиз | Результат |
 |---|---|---|---|---|
-| `blocked_v3fast_eval_v2_gate_report.json` | H11/H12 T7 (blocked run) | 2026-12-18 11:08 | v3-fast on `eval_v2` | **FAILED** — `critical_field_accuracy` 0.739 < 0.75 (`routing_macro_f1` passed at 1.0) |
-| `blocked_v3fast_eval_v2_metrics.json` | H11/H12 T7 (blocked run) | 2026-12-18 11:08 | v3-fast on `eval_v2` | full metrics for the blocked run |
-| `t5_drift_v2-structured_metrics.json` | H11/H12 T5 (target validation) | 2026-12-17 09:01 | v2-structured on `drift_v1` | `routing_macro_f1` 0.971 (config hash matches the current `v2-structured.yaml`) |
-| `t5_drift_v3-fast_metrics.json` | H11/H12 T5 (target validation) | 2026-12-17 09:04 | v3-fast on `drift_v1` | `routing_macro_f1` 0.155 — **note:** this run used an earlier `v3-fast` config (pre-A2-redesign hash `1ddd3e7c…`); the current config is `94762bc0…`. The v2 side is the current config. |
+| `blocked_v3fast_eval_v2_gate_report.json` | заблокированный прогон (12-18) | 2026-12-18 11:08 | v3-fast на `eval_v2` | **FAILED** — `critical_field_accuracy` 0.739 < 0.75 (`routing_macro_f1` прошёл на 1.0) |
+| `blocked_v3fast_eval_v2_metrics.json` | заблокированный прогон (12-18) | 2026-12-18 11:08 | v3-fast на `eval_v2` | полные метрики заблокированного прогона |
+| `t5_drift_v2-structured_metrics.json` | валидация цели (12-17) | 2026-12-17 09:01 | v2-structured на `drift_v1` | `routing_macro_f1` 0.971 (hash конфига совпадает с текущим `v2-structured.yaml`) |
+| `t5_drift_v3-fast_metrics.json` | валидация цели (12-17) | 2026-12-17 09:04 | v3-fast на `drift_v1` | `routing_macro_f1` 0.155 — **примечание:** этот прогон использовал более ранний конфиг `v3-fast` (hash до редизайна `1ddd3e7c…`); текущий конфиг — `94762bc0…`. V2-сторона — текущий конфиг. |
 
-> **T5 target validation:** on the long/noisy `drift_v1` traffic, v2-structured
-> (`routing_macro_f1` 0.971) is far stronger than v3-fast (0.155) — the
-> head-only truncation collapses routing when key facts sit in the tail. This is
-> the evidence that the rollback target (v2) is the better release on drift.
+> **Валидация цели:** на длинном/шумном трафике `drift_v1` v2-structured
+> (`routing_macro_f1` 0.971) значительно сильнее v3-fast (0.155) — head-only-обрезка
+> рушит routing, когда ключевые факты в хвосте. Это доказательство, что цель отката
+> (v2) — лучший релиз на drift.
 
 ## airflow/
 
-| File | Run | Date (UTC) | Notes |
+| Файл | Прогон | Дата (UTC) | Примечания |
 |---|---|---|---|
-| `01_dependencies.txt` | H8 | 2026-12-17 10:56 | DAG structure |
-| `02_success_states.txt` + `.sha256` | H8 | 2026-12-17 10:57 | success run (v2 passes gate → published) |
-| `03_blocked_states.txt` + `.sha256` | H8 | 2026-12-17 10:57 | **blocked run (12-17 07:57, pre-redesign)** — `validate` fails → `publish` `upstream_failed` |
-| `04_rerun_states.txt` + `.sha256` | H8 | 2026-12-17 10:57 | rerun (idempotent no-op) |
+| `01_dependencies.txt` | Airflow-демо (12-17) | 2026-12-17 10:56 | структура DAG |
+| `02_success_states.txt` + `.sha256` | Airflow-демо (12-17) | 2026-12-17 10:57 | успешный прогон (v2 проходит gate → опубликован) |
+| `03_blocked_states.txt` + `.sha256` | Airflow-демо (12-17) | 2026-12-17 10:57 | **заблокированный прогон (12-17 07:57, до редизайна)** — `validate` падает → `publish` `upstream_failed` |
+| `04_rerun_states.txt` + `.sha256` | Airflow-демо (12-17) | 2026-12-17 10:57 | повторный прогон (идемпотентный no-op) |
 
-> The committed Airflow evidence is the **12-17** pass (before the v3-fast
-> redesign). The **12-18** blocked run (v3-fast on `eval_v2`) is captured via
-> the direct `pipeline.evaluate`/`pipeline.validate` commands in `gate/` above,
-> not via an Airflow DAG run. Re-running the Airflow demos against the current
-> state is handoff **H14** (see `handoff/H14-*.md`).
+> Закоммиченные Airflow-доказательства — прогон **12-17** (до редизайна v3-fast).
+> Заблокированный прогон **12-18** (v3-fast на `eval_v2`) зафиксирован через прямые
+> команды `pipeline.evaluate`/`pipeline.validate` в `gate/` выше, а не через Airflow
+> DAG-прогон. Повторный запуск Airflow-демо против текущего состояния — ручной шаг
+> (см. таргеты `airflow-*` в Makefile).

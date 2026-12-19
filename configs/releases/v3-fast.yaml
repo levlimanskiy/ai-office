@@ -1,23 +1,23 @@
 release_id: v3-fast
 pipeline: structured
-# A2 (PLAN.md §8.3, §14.3): a plausible latency/VRAM "optimization" that
-# PASSES the gate on the short, clean `eval_v1` holdout, then degrades on the
-# long/noisy `drift_v1` traffic. It is a CONSTRUCTED scenario (labeled as such
-# in INC-001). After H10 it PASSES the gate on `eval_v1` and is the current
-# production release; the degradation on long/noisy traffic and the rollback
-# are the still-constructed parts.
+# Сценарий «оптимизации» latency/VRAM, который ПРОХОДИТ gate на коротком
+# чистом holdout `eval_v1`, а затем деградирует на длинном/шумном трафике
+# `drift_v1`. Это КОНСТРУИРОВАННЫЙ сценарий (помечен как таковой в INC-001).
+# Сейчас он ПРОХОДИТ gate на `eval_v1` и является текущим production-релизом;
+# деградация на длинном/шумном трафике и откат — всё ещё сконструированные части.
 #
-# The "optimization" is a pure truncation regression, independent of model
-# quality: same primary model, same prompt, same output budget as v2 — the only
-# changes are (a) head-only truncation (drop the tail), (b) a small
-# max_input_chars, and (c) no repair retries. On short clean docs the key facts
-# sit in the head, so it passes; on long noisy docs the key facts (totals,
-# signatures, annex pages) sit in the tail, so it degrades.
+# «Оптимизация» — чистый регресс усечения, независимый от качества модели:
+# та же основная модель, тот же промпт, тот же выходной бюджет, что у v2 —
+# единственные изменения: (a) усечение только по head (хвост отбрасывается),
+# (b) малый max_input_chars, (c) нет повторных попыток repair. На коротких
+# чистых документах ключевые факты в head, поэтому проходит; на длинных шумных
+# документах ключевые факты (итоговые суммы, подписи, страницы приложений) —
+# в хвосте, поэтому деградирует.
 #
-# `max_input_chars` is the single tuning knob: it must be large enough to keep
-# the key facts of `eval_v1` docs (≤ 2500 chars) but small enough to drop the
-# tail of `drift_v1` docs. Calibrate on `dev_v1` in H10; 1500 is the PLAN §8.3
-# starting point.
+# `max_input_chars` — единственный регулирующий параметр: он должен быть
+# достаточно большим, чтобы сохранить ключевые факты документов `eval_v1`
+# (≤ 2500 символов), но достаточно малым, чтобы отбросить хвост документов
+# `drift_v1`. Калибруется на `dev_v1`; 1500 — стартовая точка.
 model:
   provider: ollama
   name: qwen2.5:14b
@@ -27,18 +27,18 @@ options:
   top_p: 1.0
   seed: 42
   num_ctx: 4096
-  num_predict: 384   # same output budget as v2 — the "fast" part is the input truncation
+  num_predict: 384   # тот же выходной бюджет, что у v2 — «быстрота» в усечении входа
 think: false
 prompt:
   version: v2
   dir: prompts/v2
 schema_version: v2
 input:
-  max_input_chars: 1500   # small budget: drops the tail of long docs (the regression)
-  truncation: head        # head-only (no tail) — the v3-fast regression
+  max_input_chars: 1500   # малый бюджет: отбрасывает хвост длинных документов (регресс)
+  truncation: head        # только head (без хвоста) — регресс v3-fast
   min_input_chars: 15
 repair:
-  max_retries: 0          # no repair: a truncated/invalid output is not retried
+  max_retries: 0          # без repair: усечённый/невалидный вывод не повторяется
 validation:
   grounding: strict
   inn_checksum: true
@@ -46,15 +46,15 @@ validation:
 timeouts:
   connect_s: 3
   request_s: 90
-# Same deterministic components as v2 (PLAN.md §8.2 a-i) — the regression is the
-# truncation, not a missing component.
+# Те же детерминированные компоненты, что у v2 (a-i) — регресс в усечении,
+# а не в отсутствии компонента.
 components:
   normalize: true          # a
   precheck: true           # b
   injection_scan: true     # c
-  budgeting: true          # d  (head-only, small budget — the regression)
+  budgeting: true          # d  (только head, малый бюджет — регресс)
   rich_prompt: true        # e
   schema_v2: true          # f
-  repair: true             # g  (max_retries: 0 — no actual retries)
+  repair: true             # g  (max_retries: 0 — фактических повторов нет)
   post_validation: true    # h
   review_aggregation: true # i

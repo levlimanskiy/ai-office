@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
-"""replay_traffic.py — P12 traffic replay against a running intake service (PLAN.md §14.3).
+"""replay_traffic.py — replay трафика против работающего intake-сервиса
 
-Replays a dataset (default `eval/drift_v1.jsonl`) against the live `/predict`
-endpoint so the service writes real request-log records that
-`monitoring/report.py` can then score against the §14.2 thresholds.
+Проигрывает датасет (по умолчанию eval/drift_v1.jsonl) против живого
+/predict эндпоинта, чтобы сервис записал реальные записи request-лога,
+которые затем monitoring/report.py может оценить по порогам
 
-The agent may run this against a `LLM_BACKEND=fake` service for a CPU-only
-smoke (no Ollama). Against a real release it is the T3 "replay drift traffic"
-step of the incident runbook.
+Скрипт можно прогнать против сервиса с LLM_BACKEND=fake для CPU-only
+smoke (без Ollama). Против реального релиза это шаг replay drift traffic
+в runbook инцидента
 
-Deterministic: `--seed` shuffles the record order and `--n` takes a prefix, so
-a given (dataset, n, seed) always replays the same requests.
+Детерминированно: --seed перемешивает порядок записей, --n берёт префикс,
+поэтому заданный (dataset, n, seed) всегда проигрывает одни и те же запросы
 
-Usage:
+Использование:
     .venv/bin/python scripts/replay_traffic.py \
         --dataset eval/drift_v1.jsonl --n 40 --seed 11 \
         --base-url http://127.0.0.1:8000
@@ -39,7 +39,6 @@ def load_dataset(path: Path) -> list[dict[str, Any]]:
 
 
 def select(records: list[dict[str, Any]], n: int, seed: int) -> list[dict[str, Any]]:
-    """Deterministic (seed) shuffle, then take the first `n` (all if n<=0)."""
     rng = random.Random(seed)
     order = records[:]
     rng.shuffle(order)
@@ -73,7 +72,6 @@ def replay_one(
 
 
 def routing_accuracy(results: list[dict[str, Any]], records: list[dict[str, Any]]) -> float | None:
-    """Compare replayed department against the record's gold department."""
     gold = {r.get("id"): (r.get("expected") or {}).get("department") for r in records}
     pairs = [
         (res["department"], gold.get(res["id"]))
@@ -127,7 +125,7 @@ def main() -> int:
         "latency_p95_s": p95,
         "note": (
             "service wrote these to logs/requests.jsonl; run "
-            "`make monitor` (monitoring/report.py) to score the §14.2 signals"
+            "`make monitor` (monitoring/report.py) to score the signals"
         ),
     }
     out_path = REPO / a.out

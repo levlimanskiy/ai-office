@@ -1,7 +1,7 @@
 release_id: v2-structured
 pipeline: structured
-# Same model and decoding options as the baseline (PLAN.md §8.2). The
-# improvement comes from the deterministic components a-i, all enabled here.
+# Та же модель и параметры декодирования, что у baseline.
+# Улучшение даёт детерминированные компоненты a-i, все включены здесь.
 model:
   provider: ollama
   name: qwen2.5:14b
@@ -31,7 +31,7 @@ validation:
 timeouts:
   connect_s: 3
   request_s: 90
-# Ablation switches (PLAN.md §8.2 a-i, §10.1). All on for the full V2 release.
+# Ablation-переключатели (компоненты a-i). Все включены для полного V2-релиза.
 components:
   normalize: true          # a
   precheck: true           # b

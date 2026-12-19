@@ -1,8 +1,8 @@
 release_id: v1-baseline
 pipeline: baseline
-# Chosen in the H3 bake-off (ADR-001): qwen2.5:14b. gemma4:12b dropped
-# (pure_json=false in H2); qwen2.5:7b runner-up. `evaluate.py --model` can
-# still override per candidate.
+# Выбран в bake-off (ADR-001): qwen2.5:14b. gemma4:12b отброшен
+# (pure_json=false в probe); qwen2.5:7b — второй. `evaluate.py --model`
+# всё ещё может переопределить на кандидата.
 model:
   provider: ollama
   name: qwen2.5:14b

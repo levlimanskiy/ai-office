@@ -1,5 +1,5 @@
-# intake-service (PLAN.md §9.3). Service runtime only: fastapi, uvicorn,
-# pydantic(-settings), httpx, pyyaml. No MLflow, no heavy ML deps.
+# intake-service. Только рантайм сервиса: fastapi, uvicorn,
+# pydantic(-settings), httpx, pyyaml. Без MLflow, без тяжёлых ML-зависимостей.
 #
 # Base image pinned by digest (VERIFY'd 2026-12-16 on this host:
 #   docker pull python:3.12-slim
@@ -7,7 +7,7 @@
 #   -> python@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016)
 FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
 
-# identity (PLAN.md §9.3 image-tag convention + OCI labels)
+# identity (конвенция image-tag + OCI-лейблы)
 ARG GIT_SHA=dev
 ARG IMAGE_TAG=dev
 ENV PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 GIT_SHA=$GIT_SHA IMAGE_TAG=$IMAGE_TAG

@@ -1,32 +1,32 @@
-# H13 — clean-clone verification (result)
+# Верификация чистого клона (результат)
 
-**Date:** 2026-12-18
-**Clean clone:** fresh `git clone` into a throwaway dir, at commit `2f5601b`
-(matches `origin/main`). No pre-existing `.venv`, `mlruns/`, or `artifacts/runs/`.
+**Дата:** 2026-12-18
+**Чистый клон:** свежий `git clone` в одноразовую директорию, на коммите `2f5601b`
+(совпадает с `origin/main`). Нет предсуществующих `.venv`, `mlruns/` или `artifacts/runs/`.
 
-## What was verified (CPU-only)
+## Что верифицировано (только CPU)
 
-`make setup` (clean Python 3.12 venv) followed by `make ci-local`, which runs:
+`make setup` (чистый Python 3.12 venv), затем `make ci-local`, который запускает:
 
-- `ruff check .` — clean
-- `scripts/check_no_secrets.py` — clean
-- `pipeline.dataset --verify` — manifest hashes OK
+- `ruff check .` — чисто
+- `scripts/check_no_secrets.py` — чисто
+- `pipeline.dataset --verify` — hash-и манифеста OK
 - `pytest` — **263 passed**
-- `docker build` (`LLM_BACKEND=fake`) — image builds
-- `scripts/smoke_test.sh` against the running container — **`SMOKE OK`**
+- `docker build` (`LLM_BACKEND=fake`) — образ собирается
+- `scripts/smoke_test.sh` против работающего контейнера — **`SMOKE OK`**
 
-Result: **PASS** — the repo is self-contained and the README commands run as
-documented from a clean checkout.
+Результат: **PASS** — репозиторий самодостаточен, и команды из README работают как
+задокументировано из чистого чекаута.
 
-## Notes
+## Примечания
 
-- `smoke.log` is the fake-backend smoke output, captured from a fresh
-  reproduction against the clean clone's built image (the service correctly
-  serves `v3-fast` mv4 from the committed `releases/current.json`). The smoke
-  test is deterministic, so this is representative of the run.
-- The service reads its release from the mounted `releases/current.json`; with
-  `LLM_BACKEND=fake` it returns a schema-valid, unrouted result, so the golden
-  department check is skipped (by design — see `scripts/smoke_test.sh`).
-- State-dependent commands (`make rollback`, `make replay`, `make monitor`) read
-  gitignored/local state (`artifacts/runs/`, `logs/requests.jsonl`) and are
-  verified on the working directory, not a clean clone (see H9).
+- `smoke.log` — вывод smoke-теста с fake-бэкендом, полученный из свежего
+  воспроизведения против собранного образа чистого клона (сервис корректно отдаёт
+  `v3-fast` mv4 из закоммиченного `releases/current.json`). Smoke-тест детерминирован,
+  так что это репрезентативно для прогона.
+- Сервис читает свой релиз из примонтированного `releases/current.json`; с
+  `LLM_BACKEND=fake` он возвращает schema-valid, unrouted-результат, так что
+  golden-проверка отдела пропускается (по дизайну — см. `scripts/smoke_test.sh`).
+- Зависящие от состояния команды (`make rollback`, `make replay`, `make monitor`)
+  читают gitignored/локальное состояние (`artifacts/runs/`, `logs/requests.jsonl`)
+  и верифицируются в рабочей директории, а не в чистом клоне.

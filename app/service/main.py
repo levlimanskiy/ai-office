@@ -1,24 +1,3 @@
-"""FastAPI service (PLAN.md §13, P8).
-
-Routes:
-  POST /predict   — route + extract one document (result + request_id + release)
-  GET  /health    — liveness only; never calls Ollama
-  GET  /ready     — Ollama reachable, model present, digest matches the release
-  GET  /version   — release identity (release_id, model, versions, git_sha, ...)
-  POST /feedback  — delayed ground truth, appended to logs/feedback.jsonl
-
-Implementation rules (§13):
-- release resolved ONCE at startup from the pointer (fails loudly if missing);
-- asyncio.Semaphore(1) around the LLM call; queue wait > LLM_MAX_QUEUE_WAIT_S
-  -> 503 `busy` + Retry-After;
-- request_id from a valid X-Request-ID header or generated (UUID4), echoed in
-  the response header and body;
-- per-request structured log (stdout + logs/requests.jsonl, allowlist, no raw
-  text);
-- the pipeline is synchronous, so it runs in a worker thread; the service is
-  async.
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -55,8 +34,6 @@ from app.service.reqlog import RequestLog
 REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9._-]{1,128}$")
 DOCUMENT_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 
-# Default FakeClient response (LLM_BACKEND=fake): schema-valid, all metadata
-# absent -> needs_review=true (unknown/other), no grounding to satisfy.
 _FAKE_RESPONSE = {
     "doc_type": "other",
     "department": "unknown",
@@ -94,7 +71,6 @@ def _parse_json_object(body: bytes) -> dict:
 
 
 def _parse_predict(body: bytes, settings: Settings) -> tuple[str, str | None]:
-    """Validate the /predict body per the error contract. Model is not called."""
     data = _parse_json_object(body)
     text = data.get("text")
     if not isinstance(text, str) or not text.strip():
@@ -143,7 +119,6 @@ def create_app(
     app = FastAPI(title="intake-service", version=rel.release_id)
     app.state.intake = state
 
-    # -- middleware: request_id + latency + structured log ----------------------
     @app.middleware("http")
     async def request_context(request: Request, call_next: Callable) -> Any:
         rid = request.headers.get("x-request-id", "")
@@ -169,7 +144,6 @@ def create_app(
         response.headers["X-Request-ID"] = rid
         return response
 
-    # -- error contract ----------------------------------------------------------
     @app.exception_handler(ApiError)
     async def _api_error(request: Request, exc: ApiError) -> JSONResponse:
         record = getattr(request.state, "log_record", {})
@@ -194,7 +168,6 @@ def create_app(
             ),
         )
 
-    # -- routes -------------------------------------------------------------------
     @app.get("/health")
     async def health() -> dict:
         return {"status": "ok"}
@@ -244,7 +217,6 @@ def create_app(
             raise ApiError(413, "payload_too_large", "request body exceeds MAX_BODY_BYTES")
         text, document_id = _parse_predict(body, settings)
 
-        # at most one LLM call at a time (VRAM exclusivity), bounded queue wait
         try:
             await asyncio.wait_for(
                 state.semaphore.acquire(), timeout=settings.llm_max_queue_wait_s
@@ -336,9 +308,6 @@ def create_app(
     return app
 
 
-# `app` is created lazily so that importing this module never builds the
-# pipeline/client (tests import `create_app` and inject a FakeClient; uvicorn
-# resolves `app.service.main:app` at startup, when the real env is in place).
 _app: FastAPI | None = None
 
 

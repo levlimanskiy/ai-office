@@ -1,8 +1,3 @@
-"""Tests for app/core/llm/* (PLAN.md §0.2 guardrails + §8 client contract).
-
-OllamaClient is exercised with httpx.MockTransport — no real socket is opened.
-"""
-
 from __future__ import annotations
 
 import json
@@ -21,8 +16,6 @@ from app.core.llm.ollama_client import OllamaClient
 
 
 def _client(handler, **kw) -> OllamaClient:
-    # MockTransport opens no socket, so the live flag is safe to set here;
-    # the autouse fixture unsets it again for the next test.
     import os
     os.environ["ALLOW_LIVE_LLM"] = "1"
     try:
@@ -150,7 +143,6 @@ class TestErrorMapping:
 
 
 class TestSizeVram:
-    """A1: OllamaClient.size_vram_bytes() reads /api/ps (best-effort)."""
 
     def test_returns_size_vram_bytes(self):
         def handler(request: httpx.Request) -> httpx.Response:

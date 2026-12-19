@@ -1,11 +1,3 @@
-"""Tests for scripts/check_eval_leakage.py (B5).
-
-The script is a standalone stdlib-only tool (not a package), so we load it by
-file path. We test the pure helpers (normalize / hash / jaccard / severity)
-and the end-to-end behavior (exit code + PASS/FAIL verdict) against the
-committed eval sets and few-shot files.
-"""
-
 from __future__ import annotations
 
 import importlib.util
@@ -29,7 +21,6 @@ mod = _load_module()
 
 class TestNormalize:
     def test_lowercase_and_strip_punctuation(self):
-        # Punctuation is removed (not space-padded); case is folded.
         assert mod.normalize("Hello, World!") == "hello world"
 
     def test_collapses_whitespace(self):
@@ -44,7 +35,6 @@ class TestHash:
         assert mod.hash_text("hello") == mod.hash_text("hello")
 
     def test_normalization_insensitive(self):
-        # Punctuation / case / whitespace differences must not change the hash.
         assert mod.hash_text("Hello, World!") == mod.hash_text("hello   world")
 
     def test_different_texts_differ(self):
@@ -59,7 +49,6 @@ class TestJaccard:
         assert mod.jaccard({"a"}, {"b"}) == 0.0
 
     def test_partial(self):
-        # {a,b} ∩ {b,c} = {b}; union = {a,b,c} -> 1/3
         assert abs(mod.jaccard({"a", "b"}, {"b", "c"}) - 1 / 3) < 1e-9
 
     def test_empty(self):
@@ -86,8 +75,6 @@ class TestSeverity:
 
 class TestEndToEnd:
     def test_current_repo_passes(self):
-        """The committed sets have no eval<->fewshot contamination, so the
-        script must exit 0 and print PASS."""
         proc = subprocess.run(
             [sys.executable, str(SCRIPT)],
             capture_output=True,
@@ -96,5 +83,4 @@ class TestEndToEnd:
         )
         assert proc.returncode == 0, proc.stdout + proc.stderr
         assert "RESULT: PASS" in proc.stdout
-        # The known dev<->fewshot pattern must be surfaced, not hidden.
         assert "dev_v1" in proc.stdout and "fewshot" in proc.stdout

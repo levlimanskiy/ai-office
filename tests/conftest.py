@@ -1,11 +1,3 @@
-"""Shared pytest fixtures (PLAN.md §0.2 guardrails, hardened in P3).
-
-- autouse fixture forces LLM_BACKEND=fake, unsets ALLOW_LIVE_LLM, and blocks any
-  real socket connection to Ollama's port 11434 (safety net; MockTransport tests
-  never touch a socket).
-- a test asserts OllamaClient() raises LiveLLMDisabledError without the flag.
-"""
-
 from __future__ import annotations
 
 import os
@@ -15,7 +7,6 @@ import pytest
 
 
 def pytest_configure(config):  # noqa: ARG001 - pytest hook signature
-    # Tests never touch a live model.
     os.environ.setdefault("LLM_BACKEND", "fake")
     os.environ.pop("ALLOW_LIVE_LLM", None)
 

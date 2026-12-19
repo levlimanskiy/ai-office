@@ -1,9 +1,3 @@
-"""API + security tests for the FastAPI service (PLAN.md §13, P8).
-
-All LLM paths use FakeClient (conftest forces LLM_BACKEND=fake); no Ollama,
-no GPU, no sockets to 11434 (tests/conftest.py guard).
-"""
-
 from __future__ import annotations
 
 import json
@@ -31,7 +25,7 @@ class TestHealthVersionReady:
         r = client.get("/health")
         assert r.status_code == 200
         assert r.json() == {"status": "ok"}
-        assert len(fake_client.calls) == 0  # liveness never calls the model
+        assert len(fake_client.calls) == 0
 
     def test_version_has_release_and_git_fields(self, client, current_release_id):
         r = client.get("/version")
@@ -90,7 +84,6 @@ class TestPredictSuccess:
 
 
 class TestPredictValidation:
-    """Error contract: correct code per situation, and the model is NOT called."""
 
     def test_empty_text(self, client, fake_client):
         r = client.post("/predict", json={"text": ""})
@@ -105,7 +98,7 @@ class TestPredictValidation:
         assert len(fake_client.calls) == 0
 
     def test_text_too_short(self, client, fake_client):
-        r = client.post("/predict", json={"text": "коротко"})  # 7 non-space chars
+        r = client.post("/predict", json={"text": "коротко"})
         assert r.status_code == 422
         assert r.json()["error"]["code"] == "text_too_short"
         assert len(fake_client.calls) == 0
@@ -155,12 +148,11 @@ class TestPredictValidation:
         r = client.post("/predict", json={"text": ""})
         err = r.json()["error"]
         assert set(err) == {"code", "message", "request_id"}
-        assert err["request_id"]  # present and non-empty
-        assert "Traceback" not in r.text  # never a traceback
+        assert err["request_id"]
+        assert "Traceback" not in r.text
 
 
 class TestProviderFailures:
-    """FakeClient raises typed LLM errors -> mapped 5xx, JSON contract."""
 
     def _app_with_failure(self, settings, exc):
         return create_app(settings, client=FakeClient(fail=exc))
@@ -200,7 +192,6 @@ class TestProviderFailures:
 
         from fastapi.testclient import TestClient
 
-        # A client that holds the single LLM slot for 2 s (> queue wait 0.5 s).
         slow = FakeClient(response=VALID_RESPONSE)
         real_complete = slow.complete
 
@@ -219,7 +210,7 @@ class TestProviderFailures:
 
             t = threading.Thread(target=first)
             t.start()
-            time.sleep(0.3)  # request 1 now holds the semaphore
+            time.sleep(0.3)
             r = c.post("/predict", json={"text": TEXT})
             t.join()
         assert r.status_code == 503
@@ -249,7 +240,7 @@ class TestStructuredLogging:
         client.post("/predict", json={"text": TEXT})
         raw = (settings.log_dir / "requests.jsonl").read_text(encoding="utf-8")
         assert TEXT not in raw
-        assert "СЧ-1" not in raw  # even extracted values stay out of the log
+        assert "СЧ-1" not in raw
         assert "ООО Ромашка" not in raw
 
     def test_error_log_line_has_error_code(self, client, settings):

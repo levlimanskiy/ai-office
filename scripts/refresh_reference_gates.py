@@ -1,21 +1,4 @@
 #!/usr/bin/env python3
-"""refresh_reference_gates.py — re-stamp committed reference gate reports.
-
-The reference-gate test (tests/pipeline/test_reference_gate.py) asserts that each
-committed ``artifacts/reference/<key>/gate_report.json`` is still fresh: its
-``metrics_sha256`` and ``gate_sha256`` must match a re-run of
-``pipeline.validate.evaluate_gate`` on the committed ``metrics.json`` with the
-CURRENT ``configs/gate.yaml``. When the gate config changes (e.g. P12 adds the
-optional ``routing_macro_f1_long`` check), the ``gate_sha256`` changes and the
-committed reports go stale.
-
-This script re-runs the gate on each reference's committed ``metrics.json``
-(no inference, no Ollama) and rewrites the ``gate_report.json`` so the
-``gate_sha256`` is fresh again. The ``metrics.json`` and ``lineage.json`` are
-untouched — only the gate report is re-stamped.
-
-Usage:  .venv/bin/python scripts/refresh_reference_gates.py
-"""
 
 from __future__ import annotations
 

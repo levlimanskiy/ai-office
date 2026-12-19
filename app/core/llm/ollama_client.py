@@ -1,12 +1,3 @@
-"""Ollama chat client (PLAN.md §8, §3.3).
-
-httpx → POST /api/chat, stream:false, explicit options, `think` only when set.
-Deterministic error mapping to the typed exceptions in base.py.
-
-Guardrail (PLAN.md §0.2): __init__ raises LiveLLMDisabledError unless
-ALLOW_LIVE_LLM=1. Tests inject an httpx.MockTransport so no socket is opened.
-"""
-
 from __future__ import annotations
 
 import os
@@ -17,7 +8,7 @@ import httpx
 from .base import (
     LiveLLMDisabledError,
     LLMConnectionError,
-    LLMError,  # noqa: F401  (re-exported for callers)
+    LLMError,  # noqa: F401  (реэкспорт для вызывающих)
     LLMHTTPError,
     LLMTimeoutError,
     LLMUsage,
@@ -39,8 +30,8 @@ class OllamaClient:
     ) -> None:
         if os.environ.get("ALLOW_LIVE_LLM") != "1":
             raise LiveLLMDisabledError(
-                "Live LLM disabled. See PLAN.md §0.2 — hand off to the author "
-                "(export ALLOW_LIVE_LLM=1 in the human's shell only)."
+                "Live LLM disabled. Set ALLOW_LIVE_LLM=1 in the operator's "
+                "shell to enable live inference."
             )
         self._model = model
         self._think = think
@@ -60,13 +51,6 @@ class OllamaClient:
         self.close()
 
     def size_vram_bytes(self) -> int | None:
-        """Peak VRAM (bytes) for this model from ``GET /api/ps``, or ``None``.
-
-        Works inside containers (no ``nvidia-smi`` needed). Best-effort: any
-        transport/HTTP/parse failure returns ``None`` so a missing reading can
-        never fail an otherwise-valid run. ``size_vram`` is the model's peak
-        VRAM as reported by Ollama while the model is loaded.
-        """
         try:
             resp = self._client.get("/api/ps")
             if resp.status_code != 200:
@@ -75,7 +59,7 @@ class OllamaClient:
                 if m.get("name", "").startswith(self._model):
                     sv = m.get("size_vram")
                     return int(sv) if isinstance(sv, (int, float)) else None
-        except Exception:  # noqa: BLE001 — best-effort, never fail the run
+        except Exception:  # noqa: BLE001 — best-effort, не роняет запуск
             return None
         return None
 

@@ -1,15 +1,4 @@
 #!/usr/bin/env python
-"""Собирает `artifacts/passport_facts.json` из закоммиченных артефактов.
-
-Каждое число, которое появляется в `README.md` или `project_passport.md`, должно
-приходить из файла под `artifacts/` (или MLflow). Этот скрипт собирает эти
-значения из **закоммиченных** reference-артефактов, реестра релизов, конфигов
-и eval-манифеста и пишет единый JSON-файл фактов. README и паспорт копируют
-значения отсюда — они никогда не выдумывают числа.
-
-Только CPU. Читает только закоммиченные файлы (не `artifacts/runs/`, который
-в gitignore).
-"""
 
 from __future__ import annotations
 
@@ -35,10 +24,9 @@ def _load(path: Path) -> dict | list | None:
 
 
 def _yaml(path: Path) -> dict | None:
-    """Минимальное чтение YAML для плоского monitoring-конфига (без внешних зависимостей)."""
     if not path.is_file():
         return None
-    import yaml  # pyyaml — зависимость проекта
+    import yaml
 
     return yaml.safe_load(path.read_text(encoding="utf-8"))
 
@@ -48,7 +36,6 @@ def _round(x: float | None, nd: int = 4) -> float | None:
 
 
 def _gate_summary() -> str:
-    """Рендерит замороженные проверки `release` gate из configs/gate.yaml (без хардкода)."""
     import yaml
 
     path = CONFIGS / "gate.yaml"
@@ -75,7 +62,6 @@ def collect() -> dict:
         ),
     }
 
-    # --- проект --------------------------------------------------------------
     facts["project"] = {
         "name": "LLM Document Intake Service",
         "task": (
@@ -99,7 +85,6 @@ def collect() -> dict:
         "path": "A — локальная LLM на Ollama (без cloud API, без API-ключа).",
     }
 
-    # --- репозиторий (ссылка + тег финального релиза) -------------------------
     facts["repository"] = {
         "url": "https://github.com/levlimanskiy/ai-office",
         "release_tag": "v1.0",
@@ -110,7 +95,6 @@ def collect() -> dict:
         ),
     }
 
-    # --- модель (из закоммиченного lineage) ----------------------------------
     lineage = _load(REF / "v2@eval_v1" / "lineage.json") or {}
     facts["model"] = {
         "name": lineage.get("model_name", "qwen2.5:14b"),
@@ -124,7 +108,6 @@ def collect() -> dict:
         ),
     }
 
-    # --- железо --------------------------------------------------------------
     facts["hardware"] = {
         "gpu": "NVIDIA RTX 3090 (24 GB VRAM)",
         "vram_required_gb": 14,
@@ -136,7 +119,6 @@ def collect() -> dict:
         ),
     }
 
-    # --- качество (из закоммиченных reference-метрик) ------------------------
     def _quality(key: str) -> dict:
         m = _load(REF / key / "metrics.json") or {}
         return {
@@ -159,13 +141,11 @@ def collect() -> dict:
         "v1@eval_v1": _quality("v1@eval_v1"),
     }
 
-    # --- исходы gate (из expected_gate_outcomes.json) ------------------------
     outcomes = _load(REF / "expected_gate_outcomes.json") or {}
     gate: dict = {}
     for ref in outcomes.get("references", []):
         key = ref["key"]
         expect = ref.get("expect", {})
-        # исход профиля `release` — заголовок
         gate[key] = expect.get("release")
     facts["gate"] = {
         **gate,
@@ -182,7 +162,6 @@ def collect() -> dict:
         ),
     }
 
-    # --- реестр (из releases/) -----------------------------------------------
     current = _load(RELEASES / "current.json") or {}
     history = []
     hist_path = RELEASES / "history.jsonl"
@@ -208,7 +187,6 @@ def collect() -> dict:
         "history": history,
     }
 
-    # --- lineage (из закоммиченного lineage.json) ----------------------------
     facts["lineage"] = {
         "code_sha256": lineage.get("code_sha256"),
         "requirements_sha256": lineage.get("requirements_sha256"),
@@ -218,14 +196,12 @@ def collect() -> dict:
         "python_version": lineage.get("python_version"),
     }
 
-    # --- мониторинг (из configs/monitoring.yaml) -----------------------------
     mon = _yaml(CONFIGS / "monitoring.yaml") or {}
     facts["monitoring"] = {
         "window": mon.get("window"),
         "signals": mon.get("signals", {}),
     }
 
-    # --- eval-наборы (из eval/manifest.json) ---------------------------------
     manifest = _load(EVAL / "manifest.json") or {}
     eval_sets: dict = {}
     for name, meta in (manifest.get("files") or {}).items():
@@ -234,7 +210,6 @@ def collect() -> dict:
             "records": meta.get("records"),
             "sha256": meta.get("sha256"),
         }
-    # сценарные наборы (drift_v1, eval_v2) отслеживаются в composition, не в files
     for name, comp in (manifest.get("composition") or {}).items():
         if name not in eval_sets:
             eval_sets[name] = {
@@ -245,7 +220,6 @@ def collect() -> dict:
             eval_sets[name]["composition"] = comp
     facts["eval_sets"] = eval_sets
 
-    # --- ограничения (честная подача) ----------------------------------------
     facts["limitations"] = {
         "small_n": (
             "Основной eval-набор (eval_v1) — 20 записей (8 нормальных, 2 шумных "
@@ -295,7 +269,6 @@ def main() -> int:
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(facts, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"wrote {out}")
-    # быстрая проверка: печатает заголовочные числа
     q = facts["quality"]["v2@eval_v1"]
     print(
         f"  v2@eval_v1: routing={q['routing_macro_f1']} "

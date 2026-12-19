@@ -1,9 +1,9 @@
-# Quality gate (PLAN.md §10.2). Calibrated on dev_v1 (H4 ablation), then frozen.
-# Threshold protocol (ADR-002): round_down_to_0.05(V2_dev - 0.05); the primary
-# metric is additionally floored at baseline_dev + 0.05. "<=" metrics are set
-# at/above V2_dev so V2 passes with margin while the baseline is rejected.
+# Quality gate. Калиброван на dev_v1 (ablation), затем заморожен.
+# Протокол порогов (ADR-002): round_down_to_0.05(V2_dev - 0.05); основная
+# метрика дополнительно ограничена снизу baseline_dev + 0.05. Метрики "<="
+# ставятся на/выше V2_dev, чтобы V2 проходил с запасом, а baseline отклонялся.
 version: 1
-# Filled at the commit tagged `gate-v1-frozen` (PLAN.md §0.1 freeze rule).
+# Заполняется на коммите с тегом `gate-v1-frozen` (правило заморозки).
 frozen_at: "2026-12-16"
 rationale: >
   See docs/decisions/ADR-002-gate-thresholds.md. Thresholds are calibrated from
@@ -15,12 +15,12 @@ calibrated_from:
   v2_run_key: "4dc02034c287"
   baseline_run_key: "e811ba7a3253"
 profiles:
-  # Bootstrap profile: the naive baseline only has to be sane to become release #1.
+  # Bootstrap-профиль: наивный baseline должен быть лишь «разумным», чтобы стать релизом #1.
   baseline_floor:
     checks:
       - {metric: error_rate,       op: "<=", value: 0.0}
       - {metric: routing_macro_f1, op: ">=", value: 0.50}
-  # Release profile: the bar a candidate must clear to be promoted to production.
+  # Release-профиль: планка, которую кандидат должен преодолеть для выхода в production.
   release:
     checks:
       - {metric: routing_macro_f1,         op: ">=", value: 0.95, primary: true}
@@ -33,18 +33,19 @@ profiles:
       - {metric: false_review_rate_normal, op: "<=", value: 0.20}
       - {metric: error_rate,               op: "<=", value: 0.0}
       - {metric: latency_p95_s,            op: "<=", value: 15}
-      # Length-sliced routing (PLAN.md §14.3 T7): a model can pass the gate on
-      # short/clean holdouts yet degrade on long, noisy production documents.
-      # `optional: true` => enforced only when the set has long cases
-      # (text_len >= 800 chars); skipped (ok) for short-only sets like eval_v1.
+      # Length-sliced routing: модель может проходить gate на коротких/чистых
+      # holdout-наборах, но деградировать на длинных, шумных production-документах.
+      # `optional: true` => применяется только когда в наборе есть long-кейсы
+      # (text_len >= 800 символов); пропускается (ok) для наборов только с короткими,
+      # как eval_v1.
       - {metric: routing_macro_f1_long,    op: ">=", value: 0.50, optional: true}
-      # vram_peak_gb dropped (author decision, 2026-12-17): the Airflow DAG runs
-      # `evaluate` in a container with no NVIDIA toolkit, so nvidia-smi is
-      # unavailable and the metric is always n/a there. A hard OOM would fail the
-      # run anyway, so the cap adds no safety in this context. Still recorded in
-      # metrics.json (n/a in-container) for the record.
-    # A candidate must not regress the metrics that the current production
-    # release already satisfies (checked only when production_metrics is given).
+      # vram_peak_gb убрана (решение автора, 2026-12-17): Airflow DAG запускает
+      # `evaluate` в контейнере без NVIDIA toolkit, поэтому nvidia-smi недоступен
+      # и метрика всегда n/a. Жёсткий OOM всё равно роняет прогон, поэтому лимит
+      # не добавляет безопасности в этом контексте. Всё равно записывается в
+      # metrics.json (n/a в контейнере) для истории.
+    # Кандидат не должен регрессировать метрики, которые текущий production-релиз
+    # уже удовлетворяет (проверяется только когда задан production_metrics).
     regression_vs_production:
       - {metric: routing_macro_f1,    max_drop: 0.02}
       - {metric: extraction_micro_f1, max_drop: 0.02}

@@ -1,17 +1,9 @@
-"""Tests for pipeline/validate.py (PLAN.md §10.2, §10.3).
-
-Fixtures are the H4 dev_v1 values (V2 = v2-structured, baseline = v1-baseline),
-hardcoded so the tests are self-contained and do not depend on gitignored
-artifacts being present.
-"""
-
 from __future__ import annotations
 
 import pytest
 
 from pipeline.validate import evaluate_gate, load_gate, print_table, write_report
 
-# H4 dev_v1 values (copied from artifacts/runs/<key>/metrics.json).
 V2_DEV = {
     "routing_macro_f1": 1.0,
     "extraction_micro_f1": 0.9254,
@@ -54,7 +46,6 @@ class TestReleaseProfile:
     def test_baseline_fails(self, gate):
         r = evaluate_gate(BASELINE_DEV, gate, "release")
         assert r.status == "failed"
-        # The baseline fails the discriminating checks.
         failed = {c["metric"] for c in r.checks if not c["ok"]}
         assert {"routing_macro_f1", "extraction_micro_f1", "grounding_rate",
                 "false_review_rate_normal"} <= failed
@@ -74,17 +65,17 @@ class TestBaselineFloor:
 
     def test_weak_baseline_fails_floor(self, gate):
         r = evaluate_gate(BASELINE_DEV, gate, "baseline_floor")
-        assert r.status == "failed"  # routing 0.0627 < 0.50
+        assert r.status == "failed"
 
 
 class TestBoundariesAndEdgeCases:
     def test_value_at_threshold_passes_ge(self, gate):
-        m = dict(V2_DEV, routing_macro_f1=0.95)  # exactly at the >= threshold
+        m = dict(V2_DEV, routing_macro_f1=0.95)
         r = evaluate_gate(m, gate, "release")
         assert next(c for c in r.checks if c["metric"] == "routing_macro_f1")["ok"]
 
     def test_value_at_threshold_passes_le(self, gate):
-        m = dict(V2_DEV, false_review_rate_normal=0.20)  # exactly at the <= threshold
+        m = dict(V2_DEV, false_review_rate_normal=0.20)
         r = evaluate_gate(m, gate, "release")
         assert next(c for c in r.checks if c["metric"] == "false_review_rate_normal")["ok"]
 
@@ -107,7 +98,6 @@ class TestBoundariesAndEdgeCases:
 
 class TestRegressionVsProduction:
     def test_no_regression_passes(self, gate):
-        # Candidate barely below production, within the 0.02 max_drop.
         production = dict(V2_DEV)
         candidate = dict(V2_DEV, routing_macro_f1=0.99, extraction_micro_f1=0.92)
         r = evaluate_gate(candidate, gate, "release", production)
@@ -116,21 +106,19 @@ class TestRegressionVsProduction:
 
     def test_regression_beyond_max_drop_fails(self, gate):
         production = dict(V2_DEV)
-        candidate = dict(V2_DEV, routing_macro_f1=0.90)  # drop 0.10 > 0.02
+        candidate = dict(V2_DEV, routing_macro_f1=0.90)
         r = evaluate_gate(candidate, gate, "release", production)
         drops = [x for x in r.regression if x.get("metric") == "routing_macro_f1"]
         assert drops and drops[0]["ok"] is False
         assert r.status == "failed"
 
     def test_no_new_failures_on_tag(self, gate):
-        # Production passed grounding (0.90); candidate regresses below the bar.
         production = dict(V2_DEV, grounding_rate=0.90)
-        candidate = dict(V2_DEV, grounding_rate=0.70)  # below the 0.80 bar
+        candidate = dict(V2_DEV, grounding_rate=0.70)
         r = evaluate_gate(candidate, gate, "release", production)
         assert r.status == "failed"
 
     def test_regression_only_when_production_given(self, gate):
-        # Without production_metrics, no regression checks are evaluated.
         r = evaluate_gate(V2_DEV, gate, "release", None)
         assert r.regression == []
 
@@ -142,33 +130,28 @@ class TestReportSerialization:
         assert d["status"] == "passed"
         assert d["profile"] == "release"
         assert d["metrics_sha256"] and d["gate_sha256"]
-        # 11 release checks (10 + the optional routing_macro_f1_long, added P12;
-        # vram_peak_gb dropped from the gate, author decision 2026-12-17).
         assert len(d["checks"]) == 11
 
 
 class TestOptionalLengthSlicedCheck:
-    """The routing_macro_f1_long check (PLAN.md §14.3 T7) is optional: it is
-    skipped when the set has no long cases, enforced when it does."""
 
     def test_optional_check_skipped_when_metric_absent(self, gate):
-        # V2_DEV has no routing_macro_f1_long -> the optional check is skipped (ok).
         r = evaluate_gate(V2_DEV, gate, "release")
         c = next(x for x in r.checks if x["metric"] == "routing_macro_f1_long")
         assert c["ok"] is True
         assert c["value"] is None
         assert "skipped" in c.get("note", "")
-        assert r.status == "passed"  # skipping does not fail the gate
+        assert r.status == "passed"
 
     def test_optional_check_enforced_when_metric_present_pass(self, gate):
-        m = dict(V2_DEV, routing_macro_f1_long=0.9)  # above the 0.50 bar
+        m = dict(V2_DEV, routing_macro_f1_long=0.9)
         r = evaluate_gate(m, gate, "release")
         c = next(x for x in r.checks if x["metric"] == "routing_macro_f1_long")
         assert c["ok"] is True
         assert r.status == "passed"
 
     def test_optional_check_enforced_when_metric_present_fail(self, gate):
-        m = dict(V2_DEV, routing_macro_f1_long=0.3)  # below the 0.50 bar
+        m = dict(V2_DEV, routing_macro_f1_long=0.3)
         r = evaluate_gate(m, gate, "release")
         c = next(x for x in r.checks if x["metric"] == "routing_macro_f1_long")
         assert c["ok"] is False

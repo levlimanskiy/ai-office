@@ -1,41 +1,41 @@
 # eval/ CHANGELOG
 
-Freeze rule (PLAN.md §0.2, rule 6): after tag `gate-v1-frozen`, no changes to
-`eval/eval_v1.jsonl` or any gold label without an entry here and a new dataset version.
+Правило заморозки: после тега `gate-v1-frozen` никаких изменений
+`eval/eval_v1.jsonl` или любой gold-метки без записи здесь и новой версии набора.
 
-## v2 — 2026-12-17 — post-incident (INC-001, PLAN.md §14.3 T7)
+## v2 — 2026-12-17 — post-incident (INC-001)
 
-- **`eval_v2.jsonl` (26 records)** = the frozen `eval_v1` (20, unchanged) + 6
-  long/noisy cases added by the INC-001 postmortem: 3 `long_tail` (annex pages,
-  key facts pushed to the tail, 1.5–1.8k chars) and 3 `noisy_ocr` (aggressive
-  OCR degradation). Gold labels are inherited from the clean source, so the set
-  is labeled by construction.
-- **`drift_v1.jsonl` (40 records)** — the T3/T5 drift-replay scenario set:
-  16 `long_tail` + 16 `noisy_ocr` + 8 `new_template` (`Fwd:`/`Re:` chains).
-  A scenario set, not a frozen release set.
-- Both are generated deterministically by `scripts/make_drift_set.py --seed 11`
-  (tracked under `manifest.json → scenario_sets`, **not** under `files`, so
-  `pipeline.dataset --verify` — which only checks the frozen `FILES` — is
-  unaffected and stays green).
-- **Gate change (T7):** `configs/gate.yaml` `release` profile gains an
-  **optional** check `routing_macro_f1_long >= 0.50` (length-sliced routing
-  macro-F1 over cases ≥ 800 chars, `pipeline.metrics.routing_metrics_long`).
-  Optional = enforced only when the set has long cases; skipped for short-only
-  sets like `eval_v1` (so the frozen `v2@eval_v1` reference still passes).
-  `scripts/refresh_reference_gates.py` re-stamps the committed reference
-  `gate_report.json` files against the new gate config.
-- **Intended outcome (H9, live):** `v3-fast` on `eval_v2` → `validate` fails
-  the `routing_macro_f1_long` check → `publish` skipped (the blocked run the
-  spec requires). The reference `v3@eval_v2` is added to
-  `expected_gate_outcomes.json` by the human after the live run.
+- **`eval_v2.jsonl` (26 записей)** = замороженный `eval_v1` (20, без изменений) + 6
+  длинных/шумных кейсов, добавленных postmortem INC-001: 3 `long_tail` (страницы
+  приложений, ключевые факты вынесены в хвост, 1.5–1.8k символов) и 3 `noisy_ocr`
+  (агрессивная деградация OCR). Gold-метки унаследованы из чистого источника,
+  поэтому набор размечен по построению.
+- **`drift_v1.jsonl` (40 записей)** — сценарный набор drift-replay:
+  16 `long_tail` + 16 `noisy_ocr` + 8 `new_template` (цепочки `Fwd:`/`Re:`).
+  Сценарный набор, а не замороженный release-набор.
+- Оба генерируются детерминированно через `scripts/make_drift_set.py --seed 11`
+  (отслеживаются под `manifest.json → scenario_sets`, **не** под `files`, поэтому
+  `pipeline.dataset --verify` — который проверяет только замороженные `FILES` —
+  не затрагивается и остаётся зелёным).
+- **Изменение gate:** `configs/gate.yaml` `release`-профиль получает
+  **опциональную** проверку `routing_macro_f1_long >= 0.50` (length-sliced
+  routing macro-F1 по кейсам ≥ 800 символов,
+  `pipeline.metrics.routing_metrics_long`). Опциональная = применяется только
+  когда в наборе есть long-кейсы; пропускается для наборов только с короткими,
+  как `eval_v1` (поэтому замороженный reference `v2@eval_v1` всё ещё проходит).
+  `scripts/refresh_reference_gates.py` перепечатывает закоммиченные reference
+  `gate_report.json` под новый gate-конфиг.
+- **Ожидаемый исход (live):** `v3-fast` на `eval_v2` → `validate` не проходит
+  проверку `routing_macro_f1_long` → `publish` пропущен (заблокированный прогон).
+  Reference `v3@eval_v2` добавляется в `expected_gate_outcomes.json` после live-прогона.
 
-## v1 — 2026-12-16 — tag `gate-v1-frozen`
+## v1 — 2026-12-16 — тег `gate-v1-frozen`
 
-- Created `eval_v1` (20 records: 8 normal, 2 noisy-OCR, 5 boundary, 3 invalid,
-  2 adversarial). **Author read-and-approved at the §7.1 checkpoint (2026-12-16).**
-- Created `dev_v1` (40 records, mirrors eval_v1 ×2) and `handwritten.jsonl`
-  (10 agent-drafted boundary/invalid/adversarial cases, embedded verbatim in eval_v1).
-- `manifest.json`: sha256 + record counts per file.
-- `rubric.md`: deterministic scoring rules (single source of truth for Phase 4 metrics).
-- Integrity: `make verify-data` (pipeline/dataset.py) — ids, enums, INN checksums,
-  gold grounding, manifest hashes, composition. All green at freeze.
+- Создан `eval_v1` (20 записей: 8 нормальных, 2 noisy-OCR, 5 boundary, 3 invalid,
+  2 adversarial). **Автор прочитал и утвердил (2026-12-16).**
+- Созданы `dev_v1` (40 записей, зеркалит eval_v1 ×2) и `handwritten.jsonl`
+  (10 рукописных boundary/invalid/adversarial-кейсов, встроены дословно в eval_v1).
+- `manifest.json`: sha256 + число записей на файл.
+- `rubric.md`: детерминированные правила скоринга (единый источник правды для метрик).
+- Целостность: `make verify-data` (pipeline/dataset.py) — ids, enums, INN checksums,
+  gold grounding, хеши манифеста, состав. Всё зелёное на момент заморозки.

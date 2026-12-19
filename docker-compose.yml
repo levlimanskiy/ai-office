@@ -1,5 +1,4 @@
-# docker-compose.yml (PLAN.md §9.4). P4 adds: mlflow.
-# P9 adds: api. P10 adds: airflow (profile: orchestration).
+# docker-compose.yml. Сервисы: api, airflow (профиль orchestration), mlflow.
 services:
   api:
     build:
@@ -8,22 +7,21 @@ services:
         GIT_SHA: "${GIT_SHA:-dev}"
         IMAGE_TAG: "${IMAGE_TAG:-dev}"
     image: intake-service:${IMAGE_TAG:-dev}
-    # .env is gitignored and optional; env vars may also come from the shell.
+    # .env в gitignore и опционален; переменные окружения могут приходить и из shell.
     env_file:
       - path: .env
         required: false
-    # §0.2 safety switch: forwarded from the caller's shell, NOT hardcoded.
-    # The human exports ALLOW_LIVE_LLM=1 (see handoff/H7); the agent's shell
-    # does not, so the OllamaClient guard still blocks live inference for it.
-    # With LLM_BACKEND=fake this is irrelevant (FakeClient, no guard).
+    # Страховочный переключатель: передаётся из shell вызывающего, НЕ захардкожен.
+    # Человек экспортирует ALLOW_LIVE_LLM=1; shell без него не проходит guard
+    # OllamaClient, который блокирует live-инференс.
+    # При LLM_BACKEND=fake это неважно (FakeClient, без guard).
     environment:
       ALLOW_LIVE_LLM: "${ALLOW_LIVE_LLM:-0}"
     user: "${UID:-1000}:${GID:-1000}"
     ports:
       - "127.0.0.1:8000:8000"
-    # container -> host Ollama (PLAN.md §9.2): host.docker.internal does not
-    # exist on native Linux Docker by default; host-gateway maps it to the
-    # host's docker0 gateway.
+    # контейнер -> хост Ollama: host.docker.internal по умолчанию не существует
+    # в нативном Linux Docker; host-gateway мапит его на docker0-шлюз хоста.
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
@@ -35,29 +33,30 @@ services:
       timeout: 3s
       retries: 5
 
-  # P10: Airflow orchestrator (profile: orchestration). Runs the intake_release
-  # DAG. The DAG's tasks call the project venv (/opt/intake-venv) inside the
-  # container; the pipeline CLIs reach the compose mlflow service and the host
-  # Ollama. Runs as the host uid so the DAG's writes to releases/ + artifacts/
-  # stay owned by the human (not root).
+  # Airflow-оркестратор (профиль orchestration). Запускает DAG intake_release.
+  # Задачи DAG вызывают venv проекта (/opt/intake-venv) внутри контейнера;
+  # CLI пайплайна достают compose-сервис mlflow и хост Ollama. Работает от uid
+  # хоста, чтобы записи DAG в releases/ + artifacts/ оставались владением
+  # человека (не root).
   airflow:
     profiles: ["orchestration"]
     build:
       context: .
       dockerfile: docker/airflow.Dockerfile
     image: intake-airflow:3.4.1
-    # Airflow's entrypoint requires GID=0 (works with any UID); the host uid
-    # keeps airflow_home/ + releases/ + artifacts/ writable by the host user.
+    # Entrypoint Airflow требует GID=0 (работает с любым UID); uid хоста
+    # держит airflow_home/ + releases/ + artifacts/ доступными на запись
+    # пользователю хоста.
     user: "${UID:-1000}:0"
     environment:
       AIRFLOW_HOME: /opt/airflow
-      # The DAG's evaluate/validate/publish log to the compose mlflow service.
+      # evaluate/validate/publish DAG пишут логи в compose-сервис mlflow.
       MLFLOW_TRACKING_URI: http://mlflow:5000
-      # The DAG's evaluate calls the host Ollama (same container->host path as api).
+      # evaluate DAG вызывает хост Ollama (тот же путь контейнер->хост, что и api).
       OLLAMA_BASE_URL: http://host.docker.internal:11434
-      # §0.2 safety switch: forwarded from the caller's shell, NOT hardcoded.
-      # The human exports ALLOW_LIVE_LLM=1 (see handoff/H8); the agent's shell
-      # does not, so the OllamaClient guard still blocks live inference for it.
+      # Страховочный переключатель: передаётся из shell вызывающего, НЕ захардкожен.
+      # Человек экспортирует ALLOW_LIVE_LLM=1; shell без него не проходит guard
+      # OllamaClient, который блокирует live-инференс.
       ALLOW_LIVE_LLM: "${ALLOW_LIVE_LLM:-0}"
       LLM_BACKEND: "${LLM_BACKEND:-ollama}"
     extra_hosts:
@@ -65,19 +64,19 @@ services:
     ports:
       - "127.0.0.1:8080:8080"
     volumes:
-      # AIRFLOW_HOME (metadata DB, logs) — host-owned, persistent.
+      # AIRFLOW_HOME (metadata DB, логи) — владение хостом, персистентно.
       - "./airflow_home:/opt/airflow"
-      # DAG folder — always the repo's dags/ (no stale copy in the image).
+      # Папка DAG — всегда dags/ из репозитория (без устаревшей копии в образе).
       - "./dags:/opt/airflow/dags"
-      # Runtime state the DAG reads/writes (host-owned).
+      # Рантайм-состояние, которое DAG читает/пишет (владение хостом).
       - "./releases:/opt/project/releases"
       - "./artifacts:/opt/project/artifacts"
       - "./logs:/opt/project/logs"
     depends_on:
       mlflow:
         condition: service_healthy
-    # Initialize the DB, create the 1-slot ollama_gpu pool (idempotent), then
-    # start the standalone stack (webserver + scheduler + triggerer).
+    # Инициализируем БД, создаём пул ollama_gpu на 1 слот (идемпотентно), затем
+    # запускаем standalone-стек (webserver + scheduler + triggerer).
     command: >
       bash -c "
         airflow db migrate;
