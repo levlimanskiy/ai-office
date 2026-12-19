@@ -15,7 +15,7 @@
   },
   "prompt_version": "v2",
   "schema_version": "v2",
-  "git_sha": null,
+  "git_sha": "e6f01caf689ec7e9319aa6bfca11ee82432a695c",
   "code_sha256": "e09db233d5b1660006432bd0d56b2e76d46e01f0faed478d765119a69923f519",
   "published_at": "2026-12-18T12:40:18+00:00",
   "previous": {

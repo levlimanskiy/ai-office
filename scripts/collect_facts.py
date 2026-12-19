@@ -1,13 +1,14 @@
 #!/usr/bin/env python
-"""Build `artifacts/passport_facts.json` from committed artifacts (PLAN.md P13).
+"""Собирает `artifacts/passport_facts.json` из закоммиченных артефактов.
 
-Every number that appears in `README.md` or `project_passport.md` must come from
-a file under `artifacts/` (or MLflow). This script collects those values from the
-**committed** reference artifacts, the release registry, the configs, and the eval
-manifest, and writes a single JSON facts file. The README and passport copy values
-from here — they never invent numbers.
+Каждое число, которое появляется в `README.md` или `project_passport.md`, должно
+приходить из файла под `artifacts/` (или MLflow). Этот скрипт собирает эти
+значения из **закоммиченных** reference-артефактов, реестра релизов, конфигов
+и eval-манифеста и пишет единый JSON-файл фактов. README и паспорт копируют
+значения отсюда — они никогда не выдумывают числа.
 
-CPU-only. Reads only committed files (no `artifacts/runs/`, which is gitignored).
+Только CPU. Читает только закоммиченные файлы (не `artifacts/runs/`, который
+в gitignore).
 """
 
 from __future__ import annotations
@@ -34,10 +35,10 @@ def _load(path: Path) -> dict | list | None:
 
 
 def _yaml(path: Path) -> dict | None:
-    """Minimal YAML read for the flat monitoring config (no external dep)."""
+    """Минимальное чтение YAML для плоского monitoring-конфига (без внешних зависимостей)."""
     if not path.is_file():
         return None
-    import yaml  # pyyaml is a project dep
+    import yaml  # pyyaml — зависимость проекта
 
     return yaml.safe_load(path.read_text(encoding="utf-8"))
 
@@ -47,7 +48,7 @@ def _round(x: float | None, nd: int = 4) -> float | None:
 
 
 def _gate_summary() -> str:
-    """Render the frozen `release` gate checks from configs/gate.yaml (no hardcoding)."""
+    """Рендерит замороженные проверки `release` gate из configs/gate.yaml (без хардкода)."""
     import yaml
 
     path = CONFIGS / "gate.yaml"
@@ -57,8 +58,8 @@ def _gate_summary() -> str:
     checks = (cfg.get("profiles") or {}).get("release", {}).get("checks", [])
     parts = []
     for c in checks:
-        opt = " (optional)" if c.get("optional") else ""
-        primary = " [primary]" if c.get("primary") else ""
+        opt = " (опционально)" if c.get("optional") else ""
+        primary = " [основная]" if c.get("primary") else ""
         parts.append(f"{c['metric']} {c['op']} {c['value']}{opt}{primary}")
     return "; ".join(parts) + "."
 
@@ -68,37 +69,48 @@ def collect() -> dict:
         "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "generated_by": "scripts/collect_facts.py",
         "note": (
-            "Single source of truth for README.md and project_passport.md. "
-            "Every value below is read from a committed file under artifacts/, "
-            "releases/, configs/, or eval/ — none are invented."
+            "Единый источник правды для README.md и project_passport.md. "
+            "Каждое значение ниже читается из закоммиченного файла под artifacts/, "
+            "releases/, configs/ или eval/ — ничего не выдумано."
         ),
     }
 
-    # --- project -------------------------------------------------------------
+    # --- проект --------------------------------------------------------------
     facts["project"] = {
         "name": "LLM Document Intake Service",
         "task": (
-            "Take the extracted text of an incoming business document, route it to "
-            "the right department, and extract a fixed set of metadata fields "
-            "(sender, recipient, INN, amount, dates, currency) — with a quality "
-            "gate, versioning, a reproducible pipeline, a FastAPI service, and a "
-            "documented rollback path."
+            "Взять извлечённый текст входящего бизнес-документа, маршрутизировать "
+            "его в нужный отдел и извлечь фиксированный набор полей метаданных "
+            "(отправитель, получатель, ИНН, сумма, даты, валюта) — с quality gate, "
+            "версионированием, воспроизводимым пайплайном, FastAPI-сервисом и "
+            "задокументированным путём отката."
         ),
         "user": (
-            "Back-office / clerical staff who receive incoming business documents "
-            "(invoices, contracts, HR letters, IT tickets) and must file them to the "
-            "right department. The service pre-routes and pre-fills the fields; a "
-            "human reviews the low-confidence cases."
+            "Back-office / канцелярский персонал, который получает входящие "
+            "бизнес-документы (счета, договоры, HR-письма, IT-тикеты) и должен "
+            "разобрать их по нужным отделам. Сервис предварительно маршрутизирует "
+            "и заполняет поля; человек проверяет случаи с низкой уверенностью."
         ),
         "measurable_criterion": (
-            "The frozen `release` gate (configs/gate.yaml, tag `gate-v1-frozen`): "
+            "Замороженный `release` gate (configs/gate.yaml, тег `gate-v1-frozen`): "
             + _gate_summary()
-            + " A release is published only if it passes."
+            + " Релиз публикуется только если проходит."
         ),
-        "path": "A — local LLM on Ollama (no cloud API, no API key).",
+        "path": "A — локальная LLM на Ollama (без cloud API, без API-ключа).",
     }
 
-    # --- model (from the committed lineage) ----------------------------------
+    # --- репозиторий (ссылка + тег финального релиза) -------------------------
+    facts["repository"] = {
+        "url": "https://github.com/levlimanskiy/ai-office",
+        "release_tag": "v1.0",
+        "note": (
+            "Ссылка на репозиторий и тег финального релиза. Тег создаётся "
+            "после последнего коммита; README строит image-тег из "
+            "`git rev-parse --short HEAD`."
+        ),
+    }
+
+    # --- модель (из закоммиченного lineage) ----------------------------------
     lineage = _load(REF / "v2@eval_v1" / "lineage.json") or {}
     facts["model"] = {
         "name": lineage.get("model_name", "qwen2.5:14b"),
@@ -106,25 +118,25 @@ def collect() -> dict:
         "ollama_version": lineage.get("ollama_version"),
         "pull_command": f"ollama pull {lineage.get('model_name', 'qwen2.5:14b')}",
         "note": (
-            "Pull the exact tag; verify the digest with "
-            "`ollama show qwen2.5:14b --digest` matches the value above. The digest "
-            "is recorded in every run's lineage.json."
+            "Скачайте точный тег; проверьте, что дайджест по "
+            "`ollama show qwen2.5:14b --digest` совпадает со значением выше. "
+            "Дайджест записан в lineage.json каждого прогона."
         ),
     }
 
-    # --- hardware ------------------------------------------------------------
+    # --- железо --------------------------------------------------------------
     facts["hardware"] = {
         "gpu": "NVIDIA RTX 3090 (24 GB VRAM)",
         "vram_required_gb": 14,
         "note": (
-            "The 14b model needs ~14 GB VRAM to load. During development the "
-            "coding agent's own model holds the GPU, so every live-inference step "
-            "is a human handoff (H1–H10). CPU-only steps (tests, Docker build, "
-            "fake-backend smoke) run without the GPU."
+            "Модель 14b требует ~14 GB VRAM для загрузки. Каждый шаг "
+            "live-инференса выполняется человеком вручную (нужен GPU). "
+            "Только CPU-шаги (тесты, Docker build, fake-backend smoke) "
+            "работают без GPU."
         ),
     }
 
-    # --- quality (from the committed reference metrics) ----------------------
+    # --- качество (из закоммиченных reference-метрик) ------------------------
     def _quality(key: str) -> dict:
         m = _load(REF / key / "metrics.json") or {}
         return {
@@ -147,30 +159,30 @@ def collect() -> dict:
         "v1@eval_v1": _quality("v1@eval_v1"),
     }
 
-    # --- gate outcomes (from expected_gate_outcomes.json) --------------------
+    # --- исходы gate (из expected_gate_outcomes.json) ------------------------
     outcomes = _load(REF / "expected_gate_outcomes.json") or {}
     gate: dict = {}
     for ref in outcomes.get("references", []):
         key = ref["key"]
         expect = ref.get("expect", {})
-        # the `release` profile outcome is the headline
+        # исход профиля `release` — заголовок
         gate[key] = expect.get("release")
     facts["gate"] = {
         **gate,
         "v3-fast@eval_v2": "failed",
         "note": (
-            "v2-structured PASSES the release gate (10/10 checks). v1-baseline "
-            "FAILS it (7 checks) AND fails baseline_floor — it became release #1 "
-            "only via `publish --bootstrap`, which bypasses the gate. v3-fast "
-            "(a truncation-regression config: head-only truncation, small "
-            "max_input_chars, repair 0) PASSES the gate on eval_v1 (H10) but "
-            "FAILS it on eval_v2 (long/noisy) — the eval_v2 failure is the "
-            "blocked run (T7). PLAN §15 says v1 'passes baseline_floor'; the "
-            "real data does not support that, so we assert the true outcome."
+            "v2-structured ПРОХОДИТ release gate (10/10 проверок). v1-baseline "
+            "НЕ ПРОХОДИТ (7 проверок) и не проходит baseline_floor — он стал "
+            "релизом #1 только через `publish --bootstrap`, который обходит gate. "
+            "v3-fast (конфиг с регрессом усечения: только head, малый "
+            "max_input_chars, repair 0) ПРОХОДИТ gate на eval_v1, но НЕ ПРОХОДИТ "
+            "на eval_v2 (длинный/шумный) — провал на eval_v2 — это "
+            "заблокированный прогон. Реальные данные не подтверждают, что v1 "
+            "'проходит baseline_floor', поэтому мы фиксируем истинный исход."
         ),
     }
 
-    # --- registry (from releases/) -------------------------------------------
+    # --- реестр (из releases/) -----------------------------------------------
     current = _load(RELEASES / "current.json") or {}
     history = []
     hist_path = RELEASES / "history.jsonl"
@@ -196,7 +208,7 @@ def collect() -> dict:
         "history": history,
     }
 
-    # --- lineage (from the committed lineage.json) ---------------------------
+    # --- lineage (из закоммиченного lineage.json) ----------------------------
     facts["lineage"] = {
         "code_sha256": lineage.get("code_sha256"),
         "requirements_sha256": lineage.get("requirements_sha256"),
@@ -206,14 +218,14 @@ def collect() -> dict:
         "python_version": lineage.get("python_version"),
     }
 
-    # --- monitoring (from configs/monitoring.yaml) ---------------------------
+    # --- мониторинг (из configs/monitoring.yaml) -----------------------------
     mon = _yaml(CONFIGS / "monitoring.yaml") or {}
     facts["monitoring"] = {
         "window": mon.get("window"),
         "signals": mon.get("signals", {}),
     }
 
-    # --- eval sets (from eval/manifest.json) ---------------------------------
+    # --- eval-наборы (из eval/manifest.json) ---------------------------------
     manifest = _load(EVAL / "manifest.json") or {}
     eval_sets: dict = {}
     for name, meta in (manifest.get("files") or {}).items():
@@ -222,7 +234,7 @@ def collect() -> dict:
             "records": meta.get("records"),
             "sha256": meta.get("sha256"),
         }
-    # scenario sets (drift_v1, eval_v2) are tracked under composition, not files
+    # сценарные наборы (drift_v1, eval_v2) отслеживаются в composition, не в files
     for name, comp in (manifest.get("composition") or {}).items():
         if name not in eval_sets:
             eval_sets[name] = {
@@ -233,45 +245,44 @@ def collect() -> dict:
             eval_sets[name]["composition"] = comp
     facts["eval_sets"] = eval_sets
 
-    # --- limitations (honest framing) ----------------------------------------
+    # --- ограничения (честная подача) ----------------------------------------
     facts["limitations"] = {
         "small_n": (
-            "The primary eval set (eval_v1) is 20 records (8 normal, 2 noisy OCR, "
-            "10 handwritten). Metrics are point estimates without confidence "
-            "intervals; treat them as indicative, not statistically robust. The "
-            "drift/eval_v2 sets (40 / 26 records) are scenario sets for the "
-            "monitoring and blocked-run demos, not a larger holdout."
+            "Основной eval-набор (eval_v1) — 20 записей (8 нормальных, 2 шумных "
+            "OCR, 10 рукописных). Метрики — точечные оценки без доверительных "
+            "интервалов; относите их как ориентировочные, а не статистически "
+            "надёжные. Наборы drift/eval_v2 (40 / 26 записей) — сценарные наборы "
+            "для демо мониторинга и заблокированного прогона, а не больший holdout."
         ),
         "constructed_scenario": (
-            "The §14.3 'v3-fast passes the gate then degrades' story is real and "
-            "was executed live (H11/H12, 2026-12-18): after the A2 redesign, "
-            "v3-fast (head-only truncation, small max_input_chars, repair 0) "
-            "passed the release gate on eval_v1 (H10) and was published as "
-            "production. It was then exposed to long/noisy drift traffic, the "
-            "monitoring signals raised, and the rollback to v2-structured was "
-            "executed. v2-structured (mv5) is the current production release; "
-            "v3-fast (mv4) is the previous release (tagged rolled_back). Recovery "
-            "is marginal (both remain critical on the PSI signals — traffic "
-            "properties). Committed evidence under artifacts/reference/scenario/ "
-            "(incident/recovered slices, the T5 target validation, and the T7 "
-            "blocked gate report)."
+            "Сценарий «v3-fast проходит gate, а затем деградирует» реален и был "
+            "выполнен live (2026-12-18): после переработки v3-fast (только head, "
+            "малый max_input_chars, repair 0) прошёл release gate на eval_v1 и был "
+            "опубликован как production. Затем он подвергся длинному/шумному "
+            "drift-трафику, сигналы мониторинга поднялись, и был выполнен откат на "
+            "v2-structured. v2-structured (mv5) — текущий production-релиз; "
+            "v3-fast (mv4) — предыдущий релиз (помечен rolled_back). "
+            "Восстановление маргинальное (оба остаются критичными по PSI-сигналам "
+            "— свойства трафика). Закоммиченные доказательства под "
+            "artifacts/reference/scenario/ (срезы incident/recovered, целевая "
+            "валидация и заблокированный gate-отчёт)."
         ),
         "fake_client": (
-            "FakeClient is used only in tests/CI smoke. All reported quality "
-            "numbers come from real Ollama inference; their metadata is stored in "
-            "artifacts/reference/ and MLflow."
+            "FakeClient используется только в тестах/CI smoke. Все отчитанные "
+            "числа качества приходят из реального Ollama-инференса; их метаданные "
+            "хранятся в artifacts/reference/ и MLflow."
         ),
         "vram_reported": (
-            "The final code reads the loaded-model footprint from Ollama /api/ps "
-            "size_vram (A1), falling back to nvidia-smi; vram_source records which "
-            "path produced the number. The reference run (v2@eval_v1) reports "
-            "vram_peak_gb = 9.363 GB with vram_source = null — that is the older "
-            "bare-metal run (measured before the A1 /api/ps change), not an /api/ps "
-            "reading. The H10 v3-fast run reports 8.482 GB with vram_source = "
-            "ollama_api_ps (the final code path). Container runs (no NVIDIA "
-            "toolkit) have vram_peak_gb = null. GPU-seconds are not measured; "
-            "latency is measured end-to-end (includes Ollama scheduling). See "
-            "docs/resources.md and docs/provenance.md."
+            "Финальный код читает footprint загруженной модели из Ollama /api/ps "
+            "size_vram, с фолбэком на nvidia-smi; vram_source фиксирует, какой "
+            "путь дал число. Reference-прогон (v2@eval_v1) отчитывает "
+            "vram_peak_gb = 9.363 GB с vram_source = null — это более ранний "
+            "bare-metal прогон (измерен до изменения на /api/ps), а не чтение "
+            "/api/ps. Прогон v3-fast отчитывает 8.482 GB с vram_source = "
+            "ollama_api_ps (финальный код-путь). Контейнерные прогоны (без "
+            "NVIDIA toolkit) имеют vram_peak_gb = null. GPU-секунды не "
+            "измеряются; латентность измеряется end-to-end (включая Ollama "
+            "scheduling). См. docs/resources.md и docs/provenance.md."
         ),
     }
 
@@ -284,7 +295,7 @@ def main() -> int:
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(facts, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"wrote {out}")
-    # quick sanity: print the headline numbers
+    # быстрая проверка: печатает заголовочные числа
     q = facts["quality"]["v2@eval_v1"]
     print(
         f"  v2@eval_v1: routing={q['routing_macro_f1']} "

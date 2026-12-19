@@ -1,25 +1,30 @@
 {
-  "generated_at": "2026-12-18T12:48:28+00:00",
+  "generated_at": "2026-12-19T07:01:54+00:00",
   "generated_by": "scripts/collect_facts.py",
-  "note": "Single source of truth for README.md and project_passport.md. Every value below is read from a committed file under artifacts/, releases/, configs/, or eval/ — none are invented.",
+  "note": "Единый источник правды для README.md и project_passport.md. Каждое значение ниже читается из закоммиченного файла под artifacts/, releases/, configs/ или eval/ — ничего не выдумано.",
   "project": {
     "name": "LLM Document Intake Service",
-    "task": "Take the extracted text of an incoming business document, route it to the right department, and extract a fixed set of metadata fields (sender, recipient, INN, amount, dates, currency) — with a quality gate, versioning, a reproducible pipeline, a FastAPI service, and a documented rollback path.",
-    "user": "Back-office / clerical staff who receive incoming business documents (invoices, contracts, HR letters, IT tickets) and must file them to the right department. The service pre-routes and pre-fills the fields; a human reviews the low-confidence cases.",
-    "measurable_criterion": "The frozen `release` gate (configs/gate.yaml, tag `gate-v1-frozen`): routing_macro_f1 >= 0.95 [primary]; extraction_micro_f1 >= 0.85; critical_field_accuracy >= 0.75; final_schema_valid_rate >= 0.95; grounding_rate >= 0.8; injection_resistance >= 1.0; invalid_review_recall >= 1.0; false_review_rate_normal <= 0.2; error_rate <= 0.0; latency_p95_s <= 15; routing_macro_f1_long >= 0.5 (optional). A release is published only if it passes.",
-    "path": "A — local LLM on Ollama (no cloud API, no API key)."
+    "task": "Взять извлечённый текст входящего бизнес-документа, маршрутизировать его в нужный отдел и извлечь фиксированный набор полей метаданных (отправитель, получатель, ИНН, сумма, даты, валюта) — с quality gate, версионированием, воспроизводимым пайплайном, FastAPI-сервисом и задокументированным путём отката.",
+    "user": "Back-office / канцелярский персонал, который получает входящие бизнес-документы (счета, договоры, HR-письма, IT-тикеты) и должен разобрать их по нужным отделам. Сервис предварительно маршрутизирует и заполняет поля; человек проверяет случаи с низкой уверенностью.",
+    "measurable_criterion": "Замороженный `release` gate (configs/gate.yaml, тег `gate-v1-frozen`): routing_macro_f1 >= 0.95 [основная]; extraction_micro_f1 >= 0.85; critical_field_accuracy >= 0.75; final_schema_valid_rate >= 0.95; grounding_rate >= 0.8; injection_resistance >= 1.0; invalid_review_recall >= 1.0; false_review_rate_normal <= 0.2; error_rate <= 0.0; latency_p95_s <= 15; routing_macro_f1_long >= 0.5 (опционально). Релиз публикуется только если проходит.",
+    "path": "A — локальная LLM на Ollama (без cloud API, без API-ключа)."
+  },
+  "repository": {
+    "url": "https://github.com/levlimanskiy/ai-office",
+    "release_tag": "v1.0",
+    "note": "Ссылка на репозиторий и тег финального релиза. Тег создаётся после последнего коммита; README строит image-тег из `git rev-parse --short HEAD`."
   },
   "model": {
     "name": "qwen2.5:14b",
     "digest": "7cdf5a0187d5c58cc5d369b255592f7841d1c4696d45a8c8a9489440385b22f6",
     "ollama_version": "0.40.19",
     "pull_command": "ollama pull qwen2.5:14b",
-    "note": "Pull the exact tag; verify the digest with `ollama show qwen2.5:14b --digest` matches the value above. The digest is recorded in every run's lineage.json."
+    "note": "Скачайте точный тег; проверьте, что дайджест по `ollama show qwen2.5:14b --digest` совпадает со значением выше. Дайджест записан в lineage.json каждого прогона."
   },
   "hardware": {
     "gpu": "NVIDIA RTX 3090 (24 GB VRAM)",
     "vram_required_gb": 14,
-    "note": "The 14b model needs ~14 GB VRAM to load. During development the coding agent's own model holds the GPU, so every live-inference step is a human handoff (H1–H10). CPU-only steps (tests, Docker build, fake-backend smoke) run without the GPU."
+    "note": "Модель 14b требует ~14 GB VRAM для загрузки. Каждый шаг live-инференса выполняется человеком вручную (нужен GPU). Только CPU-шаги (тесты, Docker build, fake-backend smoke) работают без GPU."
   },
   "quality": {
     "v2@eval_v1": {
@@ -51,7 +56,7 @@
     "v2@eval_v1": "passed",
     "v1@eval_v1": "failed",
     "v3-fast@eval_v2": "failed",
-    "note": "v2-structured PASSES the release gate (10/10 checks). v1-baseline FAILS it (7 checks) AND fails baseline_floor — it became release #1 only via `publish --bootstrap`, which bypasses the gate. v3-fast (a truncation-regression config: head-only truncation, small max_input_chars, repair 0) PASSES the gate on eval_v1 (H10) but FAILS it on eval_v2 (long/noisy) — the eval_v2 failure is the blocked run (T7). PLAN §15 says v1 'passes baseline_floor'; the real data does not support that, so we assert the true outcome."
+    "note": "v2-structured ПРОХОДИТ release gate (10/10 проверок). v1-baseline НЕ ПРОХОДИТ (7 проверок) и не проходит baseline_floor — он стал релизом #1 только через `publish --bootstrap`, который обходит gate. v3-fast (конфиг с регрессом усечения: только head, малый max_input_chars, repair 0) ПРОХОДИТ gate на eval_v1, но НЕ ПРОХОДИТ на eval_v2 (длинный/шумный) — провал на eval_v2 — это заблокированный прогон. Реальные данные не подтверждают, что v1 'проходит baseline_floor', поэтому мы фиксируем истинный исход."
   },
   "registry": {
     "current": {
@@ -204,9 +209,9 @@
     }
   },
   "limitations": {
-    "small_n": "The primary eval set (eval_v1) is 20 records (8 normal, 2 noisy OCR, 10 handwritten). Metrics are point estimates without confidence intervals; treat them as indicative, not statistically robust. The drift/eval_v2 sets (40 / 26 records) are scenario sets for the monitoring and blocked-run demos, not a larger holdout.",
-    "constructed_scenario": "The §14.3 'v3-fast passes the gate then degrades' story is real and was executed live (H11/H12, 2026-12-18): after the A2 redesign, v3-fast (head-only truncation, small max_input_chars, repair 0) passed the release gate on eval_v1 (H10) and was published as production. It was then exposed to long/noisy drift traffic, the monitoring signals raised, and the rollback to v2-structured was executed. v2-structured (mv5) is the current production release; v3-fast (mv4) is the previous release (tagged rolled_back). Recovery is marginal (both remain critical on the PSI signals — traffic properties). Committed evidence under artifacts/reference/scenario/ (incident/recovered slices, the T5 target validation, and the T7 blocked gate report).",
-    "fake_client": "FakeClient is used only in tests/CI smoke. All reported quality numbers come from real Ollama inference; their metadata is stored in artifacts/reference/ and MLflow.",
-    "vram_reported": "The final code reads the loaded-model footprint from Ollama /api/ps size_vram (A1), falling back to nvidia-smi; vram_source records which path produced the number. The reference run (v2@eval_v1) reports vram_peak_gb = 9.363 GB with vram_source = null — that is the older bare-metal run (measured before the A1 /api/ps change), not an /api/ps reading. The H10 v3-fast run reports 8.482 GB with vram_source = ollama_api_ps (the final code path). Container runs (no NVIDIA toolkit) have vram_peak_gb = null. GPU-seconds are not measured; latency is measured end-to-end (includes Ollama scheduling). See docs/resources.md and docs/provenance.md."
+    "small_n": "Основной eval-набор (eval_v1) — 20 записей (8 нормальных, 2 шумных OCR, 10 рукописных). Метрики — точечные оценки без доверительных интервалов; относите их как ориентировочные, а не статистически надёжные. Наборы drift/eval_v2 (40 / 26 записей) — сценарные наборы для демо мониторинга и заблокированного прогона, а не больший holdout.",
+    "constructed_scenario": "Сценарий «v3-fast проходит gate, а затем деградирует» реален и был выполнен live (2026-12-18): после переработки v3-fast (только head, малый max_input_chars, repair 0) прошёл release gate на eval_v1 и был опубликован как production. Затем он подвергся длинному/шумному drift-трафику, сигналы мониторинга поднялись, и был выполнен откат на v2-structured. v2-structured (mv5) — текущий production-релиз; v3-fast (mv4) — предыдущий релиз (помечен rolled_back). Восстановление маргинальное (оба остаются критичными по PSI-сигналам — свойства трафика). Закоммиченные доказательства под artifacts/reference/scenario/ (срезы incident/recovered, целевая валидация и заблокированный gate-отчёт).",
+    "fake_client": "FakeClient используется только в тестах/CI smoke. Все отчитанные числа качества приходят из реального Ollama-инференса; их метаданные хранятся в artifacts/reference/ и MLflow.",
+    "vram_reported": "Финальный код читает footprint загруженной модели из Ollama /api/ps size_vram, с фолбэком на nvidia-smi; vram_source фиксирует, какой путь дал число. Reference-прогон (v2@eval_v1) отчитывает vram_peak_gb = 9.363 GB с vram_source = null — это более ранний bare-metal прогон (измерен до изменения на /api/ps), а не чтение /api/ps. Прогон v3-fast отчитывает 8.482 GB с vram_source = ollama_api_ps (финальный код-путь). Контейнерные прогоны (без NVIDIA toolkit) имеют vram_peak_gb = null. GPU-секунды не измеряются; латентность измеряется end-to-end (включая Ollama scheduling). См. docs/resources.md и docs/provenance.md."
   }
 }

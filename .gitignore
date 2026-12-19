@@ -30,6 +30,7 @@ artifacts/screenshots/
 .idea/
 .vscode/
 .ipynb_checkpoints/
+*.kate-swp
 
 # --- Agent / process files (kept locally, NOT committed) ---
 PLAN.md
@@ -39,6 +40,7 @@ feedback.md
 TRANSLATE.md
 handoff/H*.md
 *.docx
+description.txt
 
 # --- Explicitly COMMITTED (do NOT add to ignore) ---
 #   artifacts/reference/   small real results (gate reports, metrics, schema probe)
